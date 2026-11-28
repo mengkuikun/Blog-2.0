@@ -50,12 +50,12 @@
 ```
 src/
 ├── assets/images/       # 头像、封面等构建时图片
-├── components/          # 按功能域组织的组件（149 个文件）
+├── components/          # 按功能域组织的组件（151 个文件）
 │   ├── analytics/       # GA, Clarity, Umami (3)
 │   ├── comment/         # 评论系统：index + 5 种后端 + 3 个弹窗组件 + NotebookComment 笔记本列表页自研评论区（笔记引用 >>QUOTE>> 编码 + Waline 树形回复 pid/rid/at + 表情 :item: 标记，昵称/邮箱必填） (10)
-│   ├── common/          # 跨域共享基础组件 (17)
+│   ├── common/          # 跨域共享基础组件 (18, 含 CopyCheckIcon.astro 复制对勾形变图标)
 │   ├── controls/        # 交互控件：搜索、归档（类型 Tab 筛选）、主题、Dock (8)
-│   ├── features/        # 独立功能模块 (27, 含 DrawerMusicPlayer.astro 抽屉播放器、music-visualizer/、ArticleTtsPlayer.svelte 文章朗读播放器)
+│   ├── features/        # 独立功能模块 (28, 含 DrawerMusicPlayer.astro 抽屉播放器、music-visualizer/、ArticleTtsPlayer.svelte 文章朗读播放器、FriendApply.astro 友链申请面板)
 │   ├── layout/          # 布局组件：Navbar, Footer, SideBar, HomeHero, NavbarProfileCard (20)
 │   ├── misc/            # License, RelatedPosts, SharePoster (3)
 │   ├── moments/         # 动态卡片与评论弹窗
@@ -202,7 +202,7 @@ Layout.astro          ← HTML 骨架：<html>, <head>, <body>, 全局组件, �
 | changelog | 更新日志 |
 | equipment | 我的设备（2026-09-27 新增：文件夹即分组，schema 含 name/spec/description/image/url/urlLabel/weight/enabled） |
 
-> 友链页支撑系统（2026-08）：`.github/workflows/friend-status.yml`（每周一 5:17 检测友链延迟 → public/friends-status.json，四档 fast/ok/slow/down）与 `friend-screenshots.yml`（每周日 3:23 全量补漏 + push main 变更 `src/content/friends/**` 时自动触发，Playwright 截图 → public/assets/friends-shots/{contentId}.webp，伪装真实浏览器 + load 后等字体就绪、网络空闲（6s 超时兜底）与 2s 缓冲，失败 3 次尝试）。前端 fetch 状态 JSON 注入徽标，无 JSON/无截图时优雅降级（卡片退化为纯头像卡）。改 friends 集合结构时注意同步这两个脚本（正则读 frontmatter）。**截图文件名必须是全小写**（Astro glob loader 的 entry id 为全小写 slug，脚本已按 `md 文件名.toLowerCase()` 输出；含大写的 webp 在 Windows dev 误判存在导致 404，线上 Linux 则直接退化）。桌面端悬浮大图预览（2026-10 移植自 MmzMing 知识库同款设计）：相框内衬布局（`padding: 0.5rem`）+ `var(--deep-text)` 自适应边框与内外同心圆角（16px/8px）+ 光标偏移跟随与智能视口碰撞避界（右侧/底部翻转贴靠），Portal 单例挂载于 `src/pages/friends.astro`，样式位于 `src/styles/components/friend-preview.css`。
+> 友链页支撑系统（2026-08 / 2026-11 升级）：`.github/workflows/friend-status.yml`（每周一 5:17 检测友链延迟并累计 `consecutiveDown` → public/friends-status.json，四档 fast/ok/slow/down；连续 4 周 down 自动调用 `.github/scripts/notify-tombstones.cjs` 发起失联提醒 Issue）、`.github/workflows/friend-tombstone-confirm.yml`（站长在失联提醒 Issue 下回复 `同意`/`/墓碑` 后自动迁入 `src/content/tombstones/`）、`.github/workflows/friend-link-checker.yml` + `.github/ISSUE_TEMPLATE/friend-link.yml`（GitHub Issue-Ops 全自动审批流：防刷限流 + 同域校验 + 可达性探测 + 精确反链检查，自动写入 `added` 日期并支持 `FRIEND_BOT_TOKEN` 联动触发截屏），与 `friend-screenshots.yml`（每周日 3:23 全量补漏 + push main 变更 `src/content/friends/**` 时自动触发，Playwright 截图 → public/assets/friends-shots/{contentId}.webp，伪装真实浏览器 + load 后等字体就绪、网络空闲（6s 超时兜底）与 2s 缓冲，失败 3 次尝试）。前端 fetch 状态 JSON 注入徽标，无 JSON/无截图时优雅降级（卡片退化为纯头像卡）。改 friends 集合结构时注意同步相关脚本（正则读 frontmatter）。**截图文件名必须是全小写**（Astro glob loader 的 entry id 为全小写 slug，脚本已按 `md 文件名.toLowerCase()` 输出；含大写的 webp 在 Windows dev 误判存在导致 404，线上 Linux 则直接退化）。申请面板 `FriendApply.astro` + `CopyCheckIcon.astro` 提供双通道提交（GitHub URL 预填直达 / Waline 评论区自动填充）与原位形变复制动画。桌面端悬浮大图预览（2026-10 移植自 MmzMing 知识库同款设计）：相框内衬布局（`padding: 0.5rem`）+ `var(--deep-text)` 自适应边框与内外同心圆角（16px/8px）+ 光标偏移跟随与智能视口碰撞避界（右侧/底部翻转贴靠），Portal 单例挂载于 `src/pages/friends.astro`，样式位于 `src/styles/components/friend-preview.css`。
 
 > ⚠️ **朋友圈数据链路（强制提醒义务）**：友链朋友圈页（`/circle/`）的数据来自 `cir.imki.cn/data.json`，由独立仓库（GitHub: mengkuikun/hexo-circle-of-friends）定时生成并通过 EdgeOne Pages 静态托管。该程序的 firefly 主题解析器**依赖本博客友链页卡片结构**（`css_rules.yaml`）：名字=[`.friend-card`]`data-title`、链接=[`.friend-card`]`data-siteurl`、头像=[`.friend-card-avatar__img`]`data-src`。**凡是修改友链页卡片 HTML/friends 集合字段/友链 Card 组件结构，必须同步检查并提醒站长**：一是确认 `css_rules.yaml` 的 firefly 选择器仍匹配新结构（必要时同步修改并推送到 hexo-circle-of-friends 仓库）；二是验证「data.json 的 last_updated_time 与文章数」确实更新（抓一次页面或等下一轮 Action）。2026-08 曾因友链卡 class 从 `.friend-card-name/.friend-card-link` 改为 data 属性导致朋友圈停更 6 天，务必引以为戒。
 
