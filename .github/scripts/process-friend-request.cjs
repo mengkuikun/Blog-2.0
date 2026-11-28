@@ -442,6 +442,41 @@ module.exports = async function ({ github, context }) {
 	}
 
 	try {
+		// 门禁 -1：单用户防刷限流（同一外部用户最多同时保留 2 个未关闭友链申请，站长本人不受限）
+		const authorLogin = issue.user?.login;
+		if (authorLogin && authorLogin !== owner) {
+			const openIssuesRes = await github.rest.issues.listForRepo({
+				owner,
+				repo,
+				state: "open",
+				creator: authorLogin,
+				per_page: 20,
+			});
+			const otherPendingFriendIssues = openIssuesRes.data.filter(
+				(it) =>
+					!it.pull_request &&
+					it.number !== issueNumber &&
+					((it.labels || []).some((l) => l.name === LABELS.FRIEND) ||
+						(it.title || "").includes("[友链申请]")),
+			);
+			if (otherPendingFriendIssues.length >= 2) {
+				await github.rest.issues.createComment({
+					owner,
+					repo,
+					issue_number: issueNumber,
+					body: `⚠️ **提交过于频繁**：检测到你名下当前已有 ${otherPendingFriendIssues.length} 个待处理的友链申请（如 #${otherPendingFriendIssues[0].number}），请勿重复创建。请回到原 Issue 修改或回复评论，本申请将自动关闭。`,
+				});
+				await github.rest.issues.update({
+					owner,
+					repo,
+					issue_number: issueNumber,
+					state: "closed",
+					state_reason: "not_planned",
+				});
+				return;
+			}
+		}
+
 		await syncLabels(github, owner, repo, issueNumber, {
 			add: [LABELS.FRIEND, LABELS.CHECKING],
 		});
