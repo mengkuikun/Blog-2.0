@@ -1,0 +1,1014 @@
+---
+/**
+ * 友链申请区块（/friends/ 评论区上方）。
+ * 上排「注意事项」+「本站信息」（悬浮高亮、原位复制形变动画），
+ * 下排申请表单（左实时预览 + 右极简无噪表单 + 双通道提交）。
+ */
+import CopyCheckIcon from "@components/common/CopyCheckIcon.astro";
+import { Icon } from "astro-icon/components";
+
+const SITE = {
+	title: "夢酷",
+	desc: "Crafting Dreams In Code.",
+	url: "https://imki.cn",
+	avatar: "https://imki.cn/avatar.jpg",
+} as const;
+
+const SITE_ROWS = [
+	{ key: "title", label: "站点名称" },
+	{ key: "desc", label: "站点描述" },
+	{ key: "url", label: "站点链接" },
+	{ key: "avatar", label: "头像链接" },
+] as const;
+
+const NOTES = [
+	{
+		strong: "互换原则",
+		text: "请先将本站添加到您的友链页面，确认后即可通过审核添加您的友链",
+	},
+	{
+		strong: "墓碑机制",
+		text: "长期失联或反链丢失将慎重迁入「友链墓碑」，修复后可随时联系恢复",
+	},
+	{
+		strong: "内容要求",
+		text: "内容积极向上，不含有任何色情/反动/暴力等违法违规内容",
+	},
+	{
+		strong: "站点要求",
+		text: "支持 HTTPS，以原创内容为主，能够正常访问且有持续更新",
+	},
+] as const;
+
+const FORM_FIELDS = [
+	{
+		key: "title",
+		label: "站点名称",
+		badge: "",
+		placeholder: "例如：夢酷 の Blog",
+		icon: "material-symbols:person-outline",
+		full: false,
+	},
+	{
+		key: "email",
+		label: "邮箱",
+		badge: "评论必填",
+		placeholder: "GitHub 提交可留空",
+		icon: "material-symbols:mail-outline",
+		full: false,
+	},
+	{
+		key: "desc",
+		label: "站点描述",
+		badge: "",
+		placeholder: "一句话介绍你的站点",
+		icon: "material-symbols:edit-note",
+		full: true,
+	},
+	{
+		key: "url",
+		label: "站点链接",
+		badge: "",
+		placeholder: "https://example.com",
+		icon: "material-symbols:link",
+		full: true,
+	},
+	{
+		key: "avatar",
+		label: "头像链接",
+		badge: "",
+		placeholder: "https://example.com/avatar.jpg",
+		icon: "material-symbols:image-outline",
+		full: true,
+	},
+	{
+		key: "friend_page",
+		label: "友链页面",
+		badge: "GitHub 自动审",
+		placeholder: "放置了本站链接的页面，留空默认 站点链接/friends",
+		icon: "material-symbols:handshake-outline",
+		full: true,
+	},
+] as const;
+---
+
+<div id="friend-apply" class="friend-apply">
+  <!-- 上排：注意事项 + 本站信息 -->
+  <div class="friend-apply__top">
+    <section class="fa-card fa-card--notes">
+      <h3 class="fa-card__title">
+        <Icon name="material-symbols:info-outline" class="fa-card__title-icon" />
+        注意事项
+      </h3>
+      <ul class="fa-notes__list">
+        {
+          NOTES.map((note) => (
+            <li class="fa-notes__item">
+              <span class="fa-notes__dot" aria-hidden="true" />
+              <p class="fa-notes__text">
+                <strong>{note.strong}：</strong>
+                {note.text}
+              </p>
+            </li>
+          ))
+        }
+      </ul>
+      <div class="fa-notes__cta">
+        <button type="button" class="fa-notes__cta-btn" id="friend-notes-cta">
+          <Icon name="material-symbols:edit-outline" class="text-base" />
+          已了解，申请友链
+        </button>
+      </div>
+    </section>
+
+    <section class="fa-card fa-card--siteinfo">
+      <div class="fa-card__head">
+        <h3 class="fa-card__title">
+          <Icon name="material-symbols:content-copy-outline" class="fa-card__title-icon" />
+          本站信息
+        </h3>
+        <button
+          type="button"
+          class="fa-siteinfo__copy-all"
+          id="fsi-copy-all"
+          aria-label="复制本站全部信息"
+        >
+          <CopyCheckIcon class="fa-copy-glyph" />
+          <span class="fa-copy-idle">全部复制</span>
+          <span class="fa-copy-done">已复制</span>
+        </button>
+      </div>
+      <div class="fa-siteinfo__rows">
+        {
+          SITE_ROWS.map((row) => (
+            <button
+              type="button"
+              class="fa-row"
+              data-fsi-copy={row.key}
+              aria-label={`复制${row.label}：${SITE[row.key]}`}
+              title={`点击复制${row.label}`}
+            >
+              <span class="fa-row__body">
+                <span class="fa-row__label">{row.label}</span>
+                <span class="fa-row__value">{SITE[row.key]}</span>
+              </span>
+              <span class="fa-row__copy" aria-hidden="true">
+                <CopyCheckIcon class="fa-copy-glyph" />
+              </span>
+            </button>
+          ))
+        }
+      </div>
+    </section>
+  </div>
+
+  <!-- 下排：申请表单（左实时预览 + 右填写） -->
+  <section class="fa-card fa-editor" id="friend-apply-form">
+    <h3 class="fa-card__title">
+      <Icon name="material-symbols:edit-square-outline-rounded" class="fa-card__title-icon" />
+      填写你的站点信息
+    </h3>
+    <p class="fa-editor__subtitle">在右侧填写信息后，可选择通过 GitHub 自动秒审上墙，或一键填入下方评论区发送</p>
+
+    <div class="fa-editor__body">
+      <!-- 左侧：实时预览 -->
+      <div class="friend-apply__preview">
+        <span class="friend-apply__avatar">
+          <img
+            id="fa-avatar-img"
+            class="friend-apply__avatar-img"
+            src={SITE.avatar}
+            alt="站点头像预览"
+          />
+          <span class="friend-apply__avatar-fallback" id="fa-avatar-fallback" aria-hidden="true" hidden>IMG</span>
+        </span>
+        <p class="friend-apply__name" id="fa-name" data-empty="false">{SITE.title}</p>
+        <p class="friend-apply__desc">
+          <i class="friend-apply__dot" aria-hidden="true"></i>
+          <span id="fa-desc" data-empty="false">{SITE.desc}</span>
+          <i class="friend-apply__dot" aria-hidden="true"></i>
+        </p>
+      </div>
+
+      <!-- 右侧：信息填写 -->
+      <div class="friend-apply__form">
+        <div class="fa-fields">
+          {
+            FORM_FIELDS.map((field) => (
+              <label class:list={["fa-field", { "fa-field--full": field.full }]}>
+                <span class="fa-field__icon">
+                  <Icon name={field.icon} />
+                </span>
+                <span class="fa-field__body">
+                  <span class="fa-field__head">
+                    <span class="fa-field__label">{field.label}</span>
+                    {field.badge && <span class="fa-field__badge">{field.badge}</span>}
+                  </span>
+                  <input
+                    class="fa-field__input"
+                    type={field.key === "email" ? "email" : "text"}
+                    placeholder={field.placeholder}
+                    data-fa-input={field.key}
+                    autocomplete="off"
+                    spellcheck="false"
+                  />
+                </span>
+              </label>
+            ))
+          }
+        </div>
+
+        <p class="fa-hint" id="fa-hint" role="status" hidden></p>
+
+        <div class="friend-apply__actions">
+          <button
+            type="button"
+            class="friend-apply__submit friend-apply__submit--secondary"
+            id="fa-copy-all"
+          >
+            <Icon name="material-symbols:chat-outline-rounded" class="text-base" />
+            填入评论区提交
+          </button>
+          <button
+            type="button"
+            class="friend-apply__submit"
+            id="fa-submit-github"
+          >
+            <Icon name="simple-icons:github" class="text-base" />
+            GitHub 自动审批
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script is:inline define:vars={{ SITE }}>
+  (function () {
+    if (window.__friendApplyReady) return;
+    window.__friendApplyReady = true;
+
+    var COMMENT_FIELDS = ["title", "email", "desc", "url", "avatar"];
+    var GITHUB_FIELDS = ["title", "desc", "url", "avatar"];
+    var LABELS = {
+      title: "站点名称",
+      email: "邮箱",
+      desc: "站点描述",
+      url: "站点链接",
+      avatar: "头像链接",
+      friend_page: "友链页面",
+    };
+
+    function getInput(key) {
+      return document.querySelector('[data-fa-input="' + key + '"]');
+    }
+
+    function setText(el, value, emptyText) {
+      if (!el) return;
+      var text = (value || "").trim();
+      el.textContent = text || emptyText;
+      el.setAttribute("data-empty", text ? "false" : "true");
+    }
+
+    function siteText(values) {
+      var v = values || SITE;
+      return (
+        "站点名称: " + v.title + "\n" +
+        "站点描述: " + v.desc + "\n" +
+        "站点链接: " + v.url + "\n" +
+        "头像链接: " + v.avatar
+      );
+    }
+
+    function legacyCopy(text) {
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) {}
+      document.body.removeChild(ta);
+      return ok;
+    }
+
+    function copyText(text) {
+      if (navigator.clipboard && window.isSecureContext) {
+        return navigator.clipboard.writeText(text).catch(function () {
+          return legacyCopy(text);
+        });
+      }
+      return Promise.resolve(legacyCopy(text));
+    }
+
+    // 触发复制形变动画（2s 后复原，连点时重置计时器）
+    var copyTimers = new WeakMap();
+    function triggerCopyAnim(el) {
+      if (!el) return;
+      el.classList.add("is-copied");
+      var old = copyTimers.get(el);
+      if (old) clearTimeout(old);
+      copyTimers.set(
+        el,
+        setTimeout(function () {
+          el.classList.remove("is-copied");
+        }, 2000)
+      );
+    }
+
+    var hintTimers = {};
+    function showHint(id, text, isError) {
+      var hint = document.getElementById(id);
+      if (!hint) return;
+      hint.textContent = text;
+      hint.setAttribute("data-tone", isError ? "error" : "ok");
+      hint.hidden = false;
+      if (hintTimers[id]) clearTimeout(hintTimers[id]);
+      hintTimers[id] = setTimeout(function () { hint.hidden = true; }, 3500);
+    }
+
+    /* --- 实时预览 --- */
+    document.addEventListener("input", function (e) {
+      var input = e.target.closest && e.target.closest("[data-fa-input]");
+      if (!input) return;
+      var key = input.getAttribute("data-fa-input");
+      var value = input.value.trim();
+      if (key === "title") {
+        setText(document.getElementById("fa-name"), value, SITE.title);
+      } else if (key === "desc") {
+        setText(document.getElementById("fa-desc"), value, SITE.desc);
+      } else if (key === "avatar") {
+        var img = document.getElementById("fa-avatar-img");
+        var fallback = document.getElementById("fa-avatar-fallback");
+        if (!img || !fallback) return;
+        if (!value) {
+          img.hidden = false;
+          img.src = SITE.avatar;
+          fallback.hidden = true;
+          return;
+        }
+        fallback.hidden = false;
+        img.hidden = true;
+        img.setAttribute("data-pending", "1");
+        img.src = value;
+      }
+    });
+
+    /* --- 头像加载回调 --- */
+    document.addEventListener(
+      "load",
+      function (e) {
+        var img = e.target;
+        if (!img || img.id !== "fa-avatar-img") return;
+        img.removeAttribute("data-pending");
+        img.hidden = false;
+        var fallback = document.getElementById("fa-avatar-fallback");
+        if (fallback) fallback.hidden = true;
+      },
+      true
+    );
+    document.addEventListener(
+      "error",
+      function (e) {
+        var img = e.target;
+        if (!img || img.id !== "fa-avatar-img") return;
+        img.hidden = true;
+        img.removeAttribute("data-pending");
+        var fallback = document.getElementById("fa-avatar-fallback");
+        if (fallback) fallback.hidden = false;
+        if (img.getAttribute("src")) showHint("fa-hint", "头像链接加载失败，检查一下 URL 是否可用", true);
+      },
+      true
+    );
+
+    /* --- 写入下方评论区（Waline） --- */
+    var APPLY_RE = /站点名称:[^\n]*\n站点描述:[^\n]*\n站点链接:[^\n]*\n头像链接:[^\n]*/;
+
+    function findCommentInput() {
+      var root = document.getElementById("waline");
+      if (!root) return null;
+      return root.querySelector("textarea") || null;
+    }
+
+    function waitCommentInput(done, tries) {
+      var ta = findCommentInput();
+      if (ta) { done(ta); return; }
+      if (tries <= 0) { done(null); return; }
+      setTimeout(function () { waitCommentInput(done, tries - 1); }, 300);
+    }
+
+    function setWalineField(root, selector, value) {
+      if (!root || !value) return;
+      var el = root.querySelector(selector);
+      if (!el) return;
+      el.value = value;
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+
+    function writeToComment(ta, text) {
+      var current = ta.value || "";
+      ta.value = APPLY_RE.test(current)
+        ? current.replace(APPLY_RE, text)
+        : current.trim()
+          ? current + "\n" + text
+          : text;
+      ta.dispatchEvent(new Event("input", { bubbles: true }));
+      try { ta.setSelectionRange(ta.value.length, ta.value.length); } catch (e) {}
+    }
+
+    function fillComment(values, text) {
+      showHint("fa-hint", "正在写入下方评论区…", false);
+      waitCommentInput(function (ta) {
+        if (!ta) {
+          copyText(text).then(function () {
+            showHint("fa-hint", "评论区还没加载好，已复制到剪贴板，粘贴发送即可", true);
+          });
+          return;
+        }
+        var root = document.getElementById("waline");
+        setWalineField(root, 'input[name="nick"]', values.title);
+        setWalineField(root, 'input[name="mail"]', values.email);
+        setWalineField(root, 'input[name="link"]', values.url);
+        writeToComment(ta, text);
+        ta.focus({ preventScroll: true });
+        ta.scrollIntoView({ behavior: "smooth", block: "center" });
+        showHint("fa-hint", "已填入下方评论区，确认无误后点「提交」发送即可", false);
+      }, 20);
+    }
+
+    function collectValues(keys) {
+      var values = {};
+      var missing = [];
+      ["title", "email", "desc", "url", "avatar", "friend_page"].forEach(function (k) {
+        var input = getInput(k);
+        values[k] = input ? input.value.trim() : "";
+      });
+      keys.forEach(function (k) {
+        if (!values[k]) missing.push(LABELS[k]);
+      });
+      return { values: values, missing: missing };
+    }
+
+    /* --- 点击分发 --- */
+    document.addEventListener("click", function (e) {
+      if (!e.target || !e.target.closest) return;
+
+      /* 本站信息整行/图标点击复制 + 原位对勾动画 */
+      var rowCopy = e.target.closest("[data-fsi-copy]");
+      if (rowCopy) {
+        var key = rowCopy.getAttribute("data-fsi-copy");
+        copyText(SITE[key]).then(function () {
+          triggerCopyAnim(rowCopy.querySelector(".fa-row__copy") || rowCopy);
+        });
+        return;
+      }
+
+      /* 本站信息全部复制 + 原位对勾与文字形变动画 */
+      var copyAllBtn = e.target.closest("#fsi-copy-all");
+      if (copyAllBtn) {
+        copyText(siteText()).then(function () {
+          triggerCopyAnim(copyAllBtn);
+        });
+        return;
+      }
+
+      /* 「已了解，申请友链」或顶部「添加友链」→ 滚到表单并聚焦 */
+      if (e.target.closest("#friend-notes-cta") || e.target.closest("#btn-add-friend")) {
+        var editor = document.getElementById("friend-apply-form");
+        if (editor) editor.scrollIntoView({ behavior: "smooth", block: "start" });
+        var first = getInput("title");
+        if (first) setTimeout(function () { first.focus(); }, 450);
+        return;
+      }
+
+      /* 通道 A：填入评论区提交 */
+      if (e.target.closest("#fa-copy-all")) {
+        var resCmt = collectValues(COMMENT_FIELDS);
+        if (resCmt.missing.length > 0) {
+          showHint("fa-hint", "评论区提交还差：" + resCmt.missing.join("、"), true);
+          var missKey = COMMENT_FIELDS.find(function (k) { return !resCmt.values[k]; });
+          var missEl = missKey ? getInput(missKey) : null;
+          if (missEl) missEl.focus();
+          return;
+        }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(resCmt.values.email)) {
+          showHint("fa-hint", "邮箱格式看起来不对，检查一下再提交", true);
+          var mailInput = getInput("email");
+          if (mailInput) mailInput.focus();
+          return;
+        }
+        fillComment(resCmt.values, siteText(resCmt.values));
+        return;
+      }
+
+      /* 通道 B：带预填参数跳转 GitHub Issue 自动审批 */
+      if (e.target.closest("#fa-submit-github")) {
+        var resGh = collectValues(GITHUB_FIELDS);
+        if (resGh.missing.length > 0) {
+          showHint("fa-hint", "GitHub 申请还差：" + resGh.missing.join("、"), true);
+          var ghMissKey = GITHUB_FIELDS.find(function (k) { return !resGh.values[k]; });
+          var ghMissEl = ghMissKey ? getInput(ghMissKey) : null;
+          if (ghMissEl) ghMissEl.focus();
+          return;
+        }
+        var v = resGh.values;
+        if (!/^https?:\/\//i.test(v.url) || !/^https?:\/\//i.test(v.avatar)) {
+          showHint("fa-hint", "站点链接与头像链接需以 http:// 或 https:// 开头", true);
+          return;
+        }
+        var friendPage = v.friend_page || (v.url.replace(/\/+$/, "") + "/friends");
+        var params = new URLSearchParams({
+          template: "friend-link.yml",
+          name: v.title,
+          url: v.url,
+          avatar: v.avatar,
+          description: v.desc,
+          friend_page: friendPage,
+        });
+        var targetUrl = "https://github.com/mengkuikun/Blog-2.0/issues/new?" + params.toString();
+        window.open(targetUrl, "_blank", "noopener,noreferrer");
+        showHint("fa-hint", "已携带信息打开 GitHub Issue 表单，确认提交后约 1 分钟自动上墙！", false);
+      }
+    });
+  })();
+</script>
+
+<style>
+  .friend-apply {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    margin-top: 2.5rem;
+    margin-bottom: 1.5rem;
+    scroll-margin-top: 4.75rem;
+  }
+
+  .fa-card {
+    padding: 1.25rem;
+    border-radius: 1rem;
+    min-width: 0;
+  }
+  .fa-card--notes {
+    background: var(--btn-plain-bg-hover);
+    display: flex;
+    flex-direction: column;
+  }
+  .fa-card--siteinfo {
+    background: var(--card-bg);
+    border: 1.5px solid color-mix(in oklch, var(--deep-text) 20%, transparent);
+  }
+  .fa-editor {
+    background: var(--btn-plain-bg-hover);
+    scroll-margin-top: 4.75rem;
+  }
+  .fa-card__title {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0 0 1rem;
+    color: var(--deep-text);
+    font-size: 1.0625rem;
+    font-weight: 800;
+  }
+  .fa-card__title-icon {
+    flex: 0 0 auto;
+    width: 1.125em;
+    height: 1.125em;
+    color: var(--article-title-marker, var(--primary));
+  }
+  .fa-card__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+  }
+  .fa-card__head .fa-card__title { margin: 0; }
+
+  .friend-apply__top {
+    display: grid;
+    grid-template-columns: 0.9fr 1.1fr;
+    gap: 1rem;
+    align-items: stretch;
+  }
+  @media (max-width: 768px) {
+    .friend-apply__top { grid-template-columns: 1fr; }
+  }
+  .fa-card--notes .fa-notes__cta {
+    margin-top: auto;
+    padding-top: 1rem;
+  }
+
+  /* ===== 注意事项 ===== */
+  .fa-notes__list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .fa-notes__item {
+    display: flex;
+    gap: 0.5rem;
+  }
+  .fa-notes__dot {
+    flex: 0 0 auto;
+    width: 6px;
+    height: 6px;
+    margin-top: 0.5em;
+    border-radius: 50%;
+    background: var(--article-title-marker, var(--primary));
+  }
+  .fa-notes__text {
+    margin: 0;
+    color: var(--content-meta);
+    font-size: 0.8125rem;
+    line-height: 1.65;
+  }
+  .fa-notes__text strong {
+    color: var(--deep-text);
+    font-weight: 700;
+  }
+  .fa-notes__cta {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 1rem;
+  }
+  /* 悬浮变色（主题强调青色）+ 轻柔交互 */
+  .fa-notes__cta-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.375rem 0.25rem;
+    border: none;
+    background: transparent;
+    color: var(--content-meta);
+    font-size: 0.875rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: color 200ms ease, transform 200ms ease;
+  }
+  .fa-notes__cta-btn:hover {
+    color: var(--article-title-marker, var(--primary));
+    transform: translateX(2px);
+  }
+  .fa-notes__cta-btn svg {
+    width: 1em;
+    height: 1em;
+    flex: 0 0 auto;
+  }
+
+  /* ===== 本站信息（整行可点击复制 + 悬浮动效 + 原位形变对勾） ===== */
+  .fa-siteinfo__rows {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+  }
+  .fa-row {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    width: 100%;
+    padding: 0.45rem 0.875rem;
+    border: 1px solid transparent;
+    border-radius: 0.625rem;
+    background: color-mix(in oklch, var(--deep-text) 4%, transparent);
+    text-align: left;
+    min-width: 0;
+    cursor: pointer;
+    transition: background-color 180ms ease, border-color 180ms ease, transform 180ms ease;
+  }
+  .fa-row:hover {
+    background: color-mix(in oklch, var(--deep-text) 8%, transparent);
+    border-color: color-mix(in oklch, var(--article-title-marker, var(--primary)) 30%, transparent);
+    transform: translateY(-1px);
+  }
+  .fa-row:hover .fa-row__copy {
+    color: var(--article-title-marker, var(--primary));
+  }
+  .fa-row__body {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 0;
+    min-width: 0;
+  }
+  .fa-row__label {
+    color: var(--content-meta);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+  }
+  .fa-row__value {
+    overflow: hidden;
+    color: var(--deep-text);
+    font-size: 0.8125rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .fa-row__copy {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    color: var(--content-meta);
+    transition: color 200ms ease;
+  }
+  .fa-row__copy.is-copied {
+    color: var(--article-title-marker, var(--primary));
+  }
+
+  .fa-siteinfo__copy-all {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.3rem 0.55rem;
+    border: none;
+    border-radius: 0.5rem;
+    background: transparent;
+    color: var(--content-meta);
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: color 200ms ease, background-color 180ms ease;
+  }
+  .fa-siteinfo__copy-all:hover {
+    color: var(--article-title-marker, var(--primary));
+    background: color-mix(in oklch, var(--article-title-marker, var(--primary)) 10%, transparent);
+  }
+  .fa-siteinfo__copy-all.is-copied {
+    color: var(--article-title-marker, var(--primary));
+  }
+  .fa-copy-glyph {
+    width: 1rem;
+    height: 1rem;
+    flex: 0 0 auto;
+  }
+  .fa-copy-done {
+    display: none;
+  }
+  .fa-siteinfo__copy-all.is-copied .fa-copy-idle {
+    display: none;
+  }
+  .fa-siteinfo__copy-all.is-copied .fa-copy-done {
+    display: inline;
+  }
+
+  .fa-hint {
+    margin: 0.6rem 0 0;
+    min-height: 1.1em;
+    color: var(--article-title-marker, var(--primary));
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+  .fa-hint[data-tone="error"] { color: var(--admonitions-color-caution, #d9534f); }
+
+  /* ===== 申请表单 ===== */
+  .fa-editor__subtitle {
+    margin: -0.5rem 0 1rem;
+    color: var(--content-meta);
+    font-size: 0.8125rem;
+  }
+  .fa-editor__body {
+    display: grid;
+    grid-template-columns: minmax(11rem, 0.55fr) 1.45fr;
+    gap: 1.25rem;
+    align-items: center;
+  }
+  @media (max-width: 768px) {
+    .fa-editor__body { grid-template-columns: 1fr; }
+  }
+
+  /* 左侧预览 */
+  .friend-apply__preview {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.5rem 0.25rem;
+    text-align: center;
+  }
+  .friend-apply__avatar {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 6.25rem;
+    height: 6.25rem;
+    border-radius: 50%;
+    background:
+      radial-gradient(circle at 50% 50%, transparent 62%, var(--primary) 63%, var(--primary) 66%, transparent 67%),
+      var(--btn-plain-bg-hover);
+    box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 0.08);
+    overflow: hidden;
+  }
+  .friend-apply__avatar-img {
+    width: calc(100% - 1rem);
+    height: calc(100% - 1.125rem);
+    border-radius: 50%;
+    object-fit: cover;
+  }
+  .friend-apply__avatar-fallback {
+    color: var(--content-meta);
+    font-size: 0.875rem;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+  }
+  .friend-apply__name {
+    margin: 0;
+    color: var(--primary);
+    font-size: 1.125rem;
+    font-weight: 800;
+  }
+  .friend-apply__name[data-empty="true"] { opacity: 0.45; }
+  .friend-apply__desc {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0;
+    max-width: 100%;
+    color: var(--deep-text);
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+  .friend-apply__desc > span {
+    display: inline-block;
+    max-width: 15rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .friend-apply__desc > span[data-empty="true"] { opacity: 0.45; }
+  .friend-apply__dot {
+    flex: 0 0 auto;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--primary);
+    opacity: 0.85;
+  }
+
+  /* 右侧表单：极简主标题 + 悬浮/聚焦时丝滑浮现 placeholder 示例 */
+  .friend-apply__form {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .fa-fields {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.6rem;
+  }
+  @media (max-width: 480px) {
+    .fa-fields { grid-template-columns: 1fr; }
+    .fa-field--full { grid-column: auto; }
+  }
+  .fa-field {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.625rem 0.875rem;
+    border-radius: 0.75rem;
+    background: var(--card-bg);
+    border: 1px solid color-mix(in srgb, var(--deep-text) 10%, transparent);
+    min-width: 0;
+    cursor: text;
+    transition: border-color 180ms ease;
+  }
+  .fa-field--full { grid-column: 1 / -1; }
+  .fa-field:hover {
+    border-color: color-mix(in srgb, var(--deep-text) 22%, transparent);
+  }
+  .fa-field:focus-within {
+    border-color: color-mix(in srgb, var(--article-title-marker, var(--primary)) 55%, transparent);
+  }
+  .fa-field__icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 2.375rem;
+    height: 2.375rem;
+    border-radius: 0.625rem;
+    background: color-mix(in srgb, var(--primary) 10%, transparent);
+    color: var(--primary);
+  }
+  .fa-field__icon svg {
+    width: 1.25em;
+    height: 1.25em;
+  }
+  .fa-field__body {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 0.125rem;
+    min-width: 0;
+  }
+  .fa-field__head {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-width: 0;
+  }
+  .fa-field__label {
+    color: var(--content-meta);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+  }
+  .fa-field__badge {
+    padding: 0.05rem 0.35rem;
+    border-radius: 0.25rem;
+    background: color-mix(in oklch, var(--article-title-marker, var(--primary)) 12%, transparent);
+    color: var(--article-title-marker, var(--primary));
+    font-size: 0.625rem;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+  }
+  .fa-field__input {
+    width: 100%;
+    border: none;
+    background: transparent;
+    color: var(--deep-text);
+    font-size: 0.875rem;
+    font-weight: 600;
+    outline: none;
+    padding: 0;
+  }
+  /* 平时干净无杂字，鼠标悬浮或点进去聚焦时才淡入示例提示 */
+  .fa-field__input::placeholder {
+    color: color-mix(in srgb, var(--content-meta) 55%, transparent);
+    font-weight: 500;
+    font-size: 0.8125rem;
+    opacity: 0;
+    transition: opacity 180ms ease;
+  }
+  .fa-field:hover .fa-field__input::placeholder,
+  .fa-field:focus-within .fa-field__input::placeholder {
+    opacity: 1;
+  }
+  @media (hover: none) {
+    .fa-field__input::placeholder {
+      opacity: 0.7;
+    }
+  }
+
+  .friend-apply__actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.65rem;
+    flex-wrap: wrap;
+    margin-top: 0.85rem;
+  }
+  .friend-apply__submit {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.5rem 1.25rem;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    background: var(--primary);
+    color: var(--page-bg);
+    font-size: 0.875rem;
+    font-weight: 700;
+    line-height: 1.5;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: opacity 0.2s ease, border-color 0.2s ease;
+  }
+  .friend-apply__submit--secondary {
+    background: var(--card-bg);
+    color: var(--deep-text);
+    border-color: color-mix(in srgb, var(--deep-text) 20%, transparent);
+  }
+  .friend-apply__submit:hover { opacity: 0.85; }
+  .friend-apply__submit svg {
+    flex: 0 0 auto;
+    width: 1em;
+    height: 1em;
+  }
+  @media (max-width: 640px) {
+    .friend-apply__actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.5rem;
+      width: 100%;
+    }
+    .friend-apply__submit {
+      justify-content: center;
+      width: 100%;
+      padding: 0.5rem 0.625rem;
+      font-size: 0.8125rem;
+      gap: 0.3rem;
+    }
+  }
+</style>
