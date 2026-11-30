@@ -1,17 +1,17 @@
 {
-  "timestamp": "2026-11-27T15:03:07.373Z",
+  "timestamp": "2026-11-30T02:44:46.232Z",
   "sites": {
     "https://tblog.mmzhiku.xyz": {
       "status": "fast",
-      "ms": 733
+      "ms": 235
     },
     "https://www.cqjszx.cn": {
-      "status": "slow",
-      "ms": 3958
+      "status": "ok",
+      "ms": 2638
     },
     "https://blog.mengku.shop": {
-      "status": "ok",
-      "ms": 1069
+      "status": "fast",
+      "ms": 439
     }
   }
 }
