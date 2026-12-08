@@ -1,4 +1,5 @@
 <script lang="ts">
+import "@/styles/pages/article-list.css";
 import { onMount } from "svelte";
 import AnimatedTabs from "@/components/controls/AnimatedTabs.svelte";
 import { commentConfig } from "@/config/commentConfig";

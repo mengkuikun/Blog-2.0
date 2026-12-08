@@ -295,20 +295,20 @@
   }
 }
 
-/* ── hover 滑动高亮指示器（无边框，纯背景） ── */
+/* ── hover 滑动高亮指示器（无边框，纯背景；水平/垂直位移走 GPU transform 合成） ── */
 .navbar-hover-highlight {
   position: absolute;
+  top: 0;
+  left: 0;
   height: 2.25rem;
   border-radius: 9999px;
   border: none;
   background-color: var(--navbar-highlight-bg);
   opacity: 0;
-  will-change: left, width;
   transition:
-    left 0.25s cubic-bezier(0.25, 0.46, 0.45, 0.94),
+    transform 0.25s cubic-bezier(0.25, 0.46, 0.45, 0.94),
     width 0.25s cubic-bezier(0.25, 0.46, 0.45, 0.94),
     height 0.25s cubic-bezier(0.25, 0.46, 0.45, 0.94),
-    top 0.25s cubic-bezier(0.25, 0.46, 0.45, 0.94),
     opacity 0.25s cubic-bezier(0.25, 0.46, 0.45, 0.94),
     background-color 0.25s cubic-bezier(0.25, 0.46, 0.45, 0.94);
   pointer-events: none;

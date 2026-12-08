@@ -148,6 +148,8 @@ if (isLocalSrcLogo) {
 <script>
 import {
 	initNavbarDropdownDelegation,
+	invalidateNavbarDropdownCache,
+	type NavbarItemMetric,
 	repositionNavbarDropdown,
 	syncNavbarDropdownOnHover,
 } from "@/utils/navbar-dropdown-controller";
@@ -155,12 +157,17 @@ import {
 (function() {
 	var _hoverSliderAbortController: AbortController | null = null;
 	var _hoverSliderMouseEnterHandlers: Array<[Element, (e: Event) => void]> = [];
+	var _hoverSliderResizeObserver: ResizeObserver | null = null;
 	var _syncActiveItem: (() => void) | null = null;
 
 	function cleanupHoverSlider() {
 		if (_hoverSliderAbortController) {
 			_hoverSliderAbortController.abort();
 			_hoverSliderAbortController = null;
+		}
+		if (_hoverSliderResizeObserver) {
+			_hoverSliderResizeObserver.disconnect();
+			_hoverSliderResizeObserver = null;
 		}
 		_hoverSliderMouseEnterHandlers.forEach(function(entry) {
 			entry[0].removeEventListener('mouseenter', entry[1]);
@@ -180,24 +187,6 @@ import {
 		return cp === hp || cp.startsWith(hp + '/');
 	}
 
-	function moveHighlight(navContainer: HTMLElement, hoverBorder: HTMLElement, item: HTMLElement | null) {
-		navContainer.querySelectorAll<HTMLElement>(':scope > .dropdown-container').forEach(function(navItem) {
-			navItem.classList.toggle('is-highlighted', navItem === item);
-		});
-
-		if (!item) {
-			hoverBorder.style.opacity = '0';
-			return;
-		}
-		var rect = item.getBoundingClientRect();
-		var containerRect = navContainer.getBoundingClientRect();
-		hoverBorder.style.width = rect.width + 'px';
-		hoverBorder.style.height = rect.height + 'px';
-		hoverBorder.style.left = (rect.left - containerRect.left) + 'px';
-		hoverBorder.style.top = (rect.top - containerRect.top) + 'px';
-		hoverBorder.style.opacity = '1';
-	}
-
 	function initHoverSlider() {
 		if (_syncActiveItem) {
 			_syncActiveItem();
@@ -215,6 +204,76 @@ import {
 
 		_hoverSliderAbortController = new AbortController();
 		var navItems = Array.from(containerEl.querySelectorAll<HTMLElement>(':scope > .dropdown-container'));
+
+		// 缓存各导航项的静态几何度量：悬停滑动期间做到零 getBoundingClientRect()、零同步回流
+		var itemMetrics = new Map<HTMLElement, NavbarItemMetric>();
+		var lastHighlightedItem: HTMLElement | null = null;
+		var hasPositionedHighlight = false;
+		var metricsDirty = true;
+
+		function measureAllMetrics() {
+			var containerRect = containerEl.getBoundingClientRect();
+			if (containerRect.width === 0) return;
+			itemMetrics.clear();
+			navItems.forEach(function(item) {
+				var rect = item.getBoundingClientRect();
+				itemMetrics.set(item, {
+					left: rect.left - containerRect.left,
+					top: rect.top - containerRect.top,
+					width: rect.width,
+					height: rect.height,
+				});
+			});
+			metricsDirty = false;
+		}
+
+		function getMetric(item: HTMLElement): NavbarItemMetric | null {
+			if (metricsDirty || !itemMetrics.has(item)) {
+				measureAllMetrics();
+			}
+			return itemMetrics.get(item) || null;
+		}
+
+		function moveHighlight(item: HTMLElement | null): NavbarItemMetric | null {
+			// 先读（走缓存，无写后读同步回流），后写 DOM
+			var metric = item ? getMetric(item) : null;
+
+			if (lastHighlightedItem !== item) {
+				if (lastHighlightedItem) {
+					lastHighlightedItem.classList.remove('is-highlighted');
+				}
+				if (item) {
+					item.classList.add('is-highlighted');
+				}
+				lastHighlightedItem = item;
+			}
+
+			if (!item || !metric) {
+				borderEl.style.opacity = '0';
+				return null;
+			}
+
+			var tx = 'translate3d(' + metric.left + 'px, ' + metric.top + 'px, 0)';
+			if (!hasPositionedHighlight) {
+				// 首次定位禁用过渡，避免初载从左上角飞入
+				borderEl.style.transition = 'none';
+				borderEl.style.width = metric.width + 'px';
+				borderEl.style.height = metric.height + 'px';
+				borderEl.style.transform = tx;
+				borderEl.style.opacity = '1';
+				hasPositionedHighlight = true;
+				requestAnimationFrame(function() {
+					borderEl.style.transition = '';
+				});
+			} else {
+				borderEl.style.width = metric.width + 'px';
+				borderEl.style.height = metric.height + 'px';
+				borderEl.style.transform = tx;
+				borderEl.style.opacity = '1';
+			}
+
+			return metric;
+		}
 
 		function detectActiveItem() {
 			var currentPath = window.location.pathname;
@@ -250,10 +309,23 @@ import {
 
 			if (activeItem) {
 				containerEl.classList.add('nav-has-active');
-				moveHighlight(containerEl, borderEl, activeItem);
+				moveHighlight(activeItem);
 			} else {
 				containerEl.classList.remove('nav-has-active');
-				borderEl.style.opacity = '0';
+				moveHighlight(null);
+			}
+		}
+
+		function refreshMetricsAndAlign() {
+			metricsDirty = true;
+			invalidateNavbarDropdownCache();
+			measureAllMetrics();
+			var target = lastHighlightedItem || containerEl.querySelector<HTMLElement>('.nav-item-active');
+			if (target) {
+				var m = moveHighlight(target);
+				repositionNavbarDropdown(m || undefined);
+			} else {
+				repositionNavbarDropdown();
 			}
 		}
 
@@ -268,8 +340,8 @@ import {
 
 		navItems.forEach(function(item) {
 			var handler = function() {
-				moveHighlight(containerEl, borderEl, item);
-				syncNavbarDropdownOnHover(item);
+				var metric = moveHighlight(item);
+				syncNavbarDropdownOnHover(item, metric || undefined);
 			};
 			item.addEventListener('mouseenter', handler);
 			_hoverSliderMouseEnterHandlers.push([item, handler]);
@@ -277,7 +349,7 @@ import {
 
 		containerEl.addEventListener('mouseleave', function() {
 			var activeItem = containerEl.querySelector<HTMLElement>('.nav-item-active');
-			moveHighlight(containerEl, borderEl, activeItem);
+			moveHighlight(activeItem);
 			syncNavbarDropdownOnHover(null);
 		}, { signal: _hoverSliderAbortController.signal });
 
@@ -286,19 +358,30 @@ import {
 		}, { signal: _hoverSliderAbortController.signal });
 
 		initNavbarDropdownDelegation();
-		window.addEventListener('resize', function() {
-			repositionNavbarDropdown();
-			var activeItem = containerEl.querySelector<HTMLElement>('.nav-item-active');
-			if (activeItem) {
-				moveHighlight(containerEl, borderEl, activeItem);
-			}
-		}, {
+		window.addEventListener('resize', refreshMetricsAndAlign, {
 			passive: true,
 			signal: _hoverSliderAbortController.signal,
 		});
+		document.addEventListener('fontsLoaded', refreshMetricsAndAlign, {
+			signal: _hoverSliderAbortController.signal,
+		});
+		if (document.fonts && document.fonts.ready) {
+			document.fonts.ready.then(function() {
+				if (_hoverSliderAbortController && !_hoverSliderAbortController.signal.aborted) {
+					refreshMetricsAndAlign();
+				}
+			});
+		}
+		if (typeof ResizeObserver !== 'undefined') {
+			_hoverSliderResizeObserver = new ResizeObserver(function() {
+				metricsDirty = true;
+			});
+			_hoverSliderResizeObserver.observe(containerEl);
+		}
 
 		// 首次加载立即定位
 		requestAnimationFrame(function() {
+			measureAllMetrics();
 			detectActiveItem();
 		});
 	}

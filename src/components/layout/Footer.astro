@@ -165,13 +165,13 @@ const socialLinks = profileConfig.links || [];
         <p class="site-footer__status-line">
           <Icon name="material-symbols:calendar-clock-outline" class="text-base" />
           <span data-footer-running-time data-start-date={siteStartDate}>
-            本站已苟活 <span class="font-mono tabular-nums font-semibold text-neutral-800 dark:text-neutral-200">0</span> 天
+            本站已苟活{" "}<span data-footer-days class="font-mono tabular-nums font-semibold text-neutral-800 dark:text-neutral-200">0</span>{" "}天{" "}<span data-footer-hours class="font-mono tabular-nums font-semibold text-neutral-800 dark:text-neutral-200">0</span>{" "}时{" "}<span data-footer-minutes class="font-mono tabular-nums font-semibold text-neutral-800 dark:text-neutral-200">0</span>{" "}分{" "}<span data-footer-seconds class="font-mono tabular-nums font-semibold text-neutral-800 dark:text-neutral-200">0</span>{" "}秒
           </span>
         </p>
         <p class="site-footer__status-line">
           <Icon name="material-symbols:monitoring" class="text-base" />
           <span data-footer-last-update data-latest-date={latestIsoString}>
-            最后更新于 <span class="font-mono tabular-nums font-semibold text-neutral-800 dark:text-neutral-200">0</span> 天前
+            最后更新于 <span data-footer-update-val class="font-mono tabular-nums font-semibold text-neutral-800 dark:text-neutral-200">0</span><span data-footer-update-unit> 天前</span>
           </span>
         </p>
       </div>
@@ -202,6 +202,10 @@ const socialLinks = profileConfig.links || [];
     }
 
     function initFooterStatus() {
+      if (typeof window.__footerRunningCleanup === "function") {
+        window.__footerRunningCleanup();
+        window.__footerRunningCleanup = null;
+      }
       if (window.__footerRunningTimer) {
         clearInterval(window.__footerRunningTimer);
         window.__footerRunningTimer = null;
@@ -213,35 +217,78 @@ const socialLinks = profileConfig.links || [];
       if (runningEl) {
         var startStr = runningEl.getAttribute("data-start-date") || "2026-09-27";
         var startDate = new Date(startStr);
+        var daysEl = runningEl.querySelector("[data-footer-days]");
+        var hoursEl = runningEl.querySelector("[data-footer-hours]");
+        var minutesEl = runningEl.querySelector("[data-footer-minutes]");
+        var secondsEl = runningEl.querySelector("[data-footer-seconds]");
+        var lastD = "";
+        var lastH = "";
+        var lastM = "";
+        var lastS = "";
+        var isVisible = true;
 
-        function updateRunning() {
+        function updateRunning(force) {
+          if (!force && (document.hidden || !isVisible)) return;
           var now = new Date();
           var diff = Math.max(0, now.getTime() - startDate.getTime());
-          var days = Math.floor(diff / (1000 * 60 * 60 * 24));
-          var hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
-          var minutes = Math.floor((diff / (1000 * 60)) % 60);
-          var seconds = Math.floor((diff / 1000) % 60);
+          var d = String(Math.floor(diff / (1000 * 60 * 60 * 24)));
+          var h = String(Math.floor((diff / (1000 * 60 * 60)) % 24));
+          var m = String(Math.floor((diff / (1000 * 60)) % 60));
+          var sec = String(Math.floor((diff / 1000) % 60));
 
-          runningEl.innerHTML = '本站已苟活 <span class="font-mono tabular-nums font-semibold text-neutral-800 dark:text-neutral-200">' + days + '</span> 天 ' +
-            '<span class="font-mono tabular-nums font-semibold text-neutral-800 dark:text-neutral-200">' + hours + '</span> 时 ' +
-            '<span class="font-mono tabular-nums font-semibold text-neutral-800 dark:text-neutral-200">' + minutes + '</span> 分 ' +
-            '<span class="font-mono tabular-nums font-semibold text-neutral-800 dark:text-neutral-200">' + seconds + '</span> 秒';
+          // 仅更新静态 span 的 textContent，避免 innerHTML 重建节点触发全局 :has() 样式重算与 MutationObserver
+          if (daysEl && d !== lastD) { daysEl.textContent = d; lastD = d; }
+          if (hoursEl && h !== lastH) { hoursEl.textContent = h; lastH = h; }
+          if (minutesEl && m !== lastM) { minutesEl.textContent = m; lastM = m; }
+          if (secondsEl && sec !== lastS) { secondsEl.textContent = sec; lastS = sec; }
         }
 
-        updateRunning();
-        window.__footerRunningTimer = setInterval(updateRunning, 1000);
+        updateRunning(true);
+
+        var visObserver = null;
+        if ("IntersectionObserver" in window) {
+          isVisible = false;
+          visObserver = new IntersectionObserver(function(entries) {
+            var nowVisible = entries.some(function(entry) { return entry.isIntersecting; });
+            isVisible = nowVisible;
+            if (nowVisible) updateRunning(true);
+          }, { rootMargin: "120px 0px" });
+          visObserver.observe(runningEl);
+        }
+
+        var onVisChange = function() {
+          if (!document.hidden && isVisible) updateRunning(true);
+        };
+        document.addEventListener("visibilitychange", onVisChange);
+
+        window.__footerRunningTimer = setInterval(function() { updateRunning(false); }, 1000);
+        window.__footerRunningCleanup = function() {
+          if (window.__footerRunningTimer) {
+            clearInterval(window.__footerRunningTimer);
+            window.__footerRunningTimer = null;
+          }
+          if (visObserver) {
+            visObserver.disconnect();
+            visObserver = null;
+          }
+          document.removeEventListener("visibilitychange", onVisChange);
+        };
       }
 
       if (updateEl) {
         var latestStr = updateEl.getAttribute("data-latest-date");
-        if (latestStr) {
+        var valEl = updateEl.querySelector("[data-footer-update-val]");
+        var unitEl = updateEl.querySelector("[data-footer-update-unit]");
+        if (latestStr && valEl && unitEl) {
           var latestDate = new Date(latestStr);
           var now = new Date();
           var diffDays = Math.floor((now.getTime() - latestDate.getTime()) / (1000 * 60 * 60 * 24));
           if (diffDays <= 0) {
-            updateEl.innerHTML = '最后更新于 <span class="font-mono tabular-nums font-semibold text-neutral-800 dark:text-neutral-200">今天</span>';
+            valEl.textContent = "今天";
+            unitEl.textContent = "";
           } else {
-            updateEl.innerHTML = '最后更新于 <span class="font-mono tabular-nums font-semibold text-neutral-800 dark:text-neutral-200">' + diffDays + '</span> 天前';
+            valEl.textContent = String(diffDays);
+            unitEl.textContent = " 天前";
           }
         }
       }

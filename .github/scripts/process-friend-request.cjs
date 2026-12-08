@@ -21,6 +21,7 @@ const USER_AGENT =
 
 // 状态标签定义
 const LABELS = {
+	FRIEND: "友链",
 	CHECKING: "验证中",
 	NEEDS_UPDATE: "needs-update",
 	AVATAR_OK: "头像可达",
@@ -33,6 +34,7 @@ const LABELS = {
 };
 
 const LABEL_COLORS = {
+	[LABELS.FRIEND]: "0075ca",
 	[LABELS.CHECKING]: "fbca04",
 	[LABELS.NEEDS_UPDATE]: "d93f0b",
 	[LABELS.AVATAR_OK]: "0e8a16",
@@ -345,40 +347,42 @@ async function syncLabels(github, owner, repo, issueNumber, { add = [], remove =
 	}
 }
 
-// 生成或更新 src/content/friends/ 下的 .md 文件（dryRun 时仅预览）
+// 按纯域名查重：检查是否已存在于 src/content/friends/
+function findDuplicateFriend(repoRoot, siteUrl) {
+	const friendsDir = path.join(repoRoot, FRIENDS_DIR_REL);
+	if (!fs.existsSync(friendsDir)) return null;
+
+	const targetHost = getCleanHost(siteUrl);
+	if (!targetHost) return null;
+
+	const files = fs.readdirSync(friendsDir).filter((f) => f.endsWith(".md"));
+	for (const f of files) {
+		const raw = fs.readFileSync(path.join(friendsDir, f), "utf8");
+		const urlMatch = raw.match(/^siteurl:\s*["']?([^"'\r\n]+)["']?/m);
+		if (urlMatch && getCleanHost(urlMatch[1].trim()) === targetHost) {
+			return f;
+		}
+	}
+	return null;
+}
+
+// 生成 src/content/friends/ 下的新 .md 文件（dryRun 时仅预览）
 function writeFriendMarkdown(repoRoot, data, dryRun = false) {
 	const friendsDir = path.join(repoRoot, FRIENDS_DIR_REL);
 	const files = fs.existsSync(friendsDir)
 		? fs.readdirSync(friendsDir).filter((f) => f.endsWith(".md"))
 		: [];
-	const targetHostUrl = trimTrailingSlash(data.site_url);
 
-	let existingFile = null;
 	let maxPrefix = 0;
-
 	for (const f of files) {
 		const numMatch = f.match(/^(\d+)-/);
 		if (numMatch) maxPrefix = Math.max(maxPrefix, Number(numMatch[1]));
-		const raw = fs.readFileSync(path.join(friendsDir, f), "utf8");
-		const urlMatch = raw.match(/^siteurl:\s*["']?([^"'\r\n]+)["']?/m);
-		if (urlMatch && trimTrailingSlash(urlMatch[1].trim()) === targetHostUrl) {
-			existingFile = f;
-		}
 	}
 
 	const nextNum = String(maxPrefix + 1).padStart(2, "0");
-	const fileName = existingFile || `${nextNum}-${sanitizeFileName(data.site_name)}.md`;
+	const fileName = `${nextNum}-${sanitizeFileName(data.site_name)}.md`;
 	const filePath = path.join(friendsDir, fileName);
-
-	let addedDate = getBeijingDate();
-	let group = "other";
-	if (existingFile) {
-		const oldRaw = fs.readFileSync(filePath, "utf8");
-		const oldAdded = oldRaw.match(/^added:\s*(.+)$/m);
-		const oldGroup = oldRaw.match(/^group:\s*(.+)$/m);
-		if (oldAdded) addedDate = oldAdded[1].trim();
-		if (oldGroup) group = oldGroup[1].trim();
-	}
+	const addedDate = getBeijingDate();
 
 	const yamlEscape = (s) => `"${String(s).replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 	const tagsLines = data.tags.map((t) => `  - ${yamlEscape(t)}`);
@@ -394,7 +398,7 @@ function writeFriendMarkdown(repoRoot, data, dryRun = false) {
 		"weight: 0",
 		"enabled: true",
 		`added: ${addedDate}`,
-		`group: ${group}`,
+		"group: other",
 		"---",
 		"",
 	].join("\n");
@@ -403,7 +407,7 @@ function writeFriendMarkdown(repoRoot, data, dryRun = false) {
 		fs.mkdirSync(friendsDir, { recursive: true });
 		fs.writeFileSync(filePath, mdContent, "utf8");
 	}
-	return { fileName, addedDate, isUpdate: Boolean(existingFile), mdContent };
+	return { fileName, addedDate, mdContent };
 }
 
 function runGit(args, cwd) {
@@ -438,7 +442,44 @@ module.exports = async function ({ github, context }) {
 	}
 
 	try {
-		await syncLabels(github, owner, repo, issueNumber, { add: [LABELS.CHECKING] });
+		// 门禁 -1：单用户防刷限流（同一外部用户最多同时保留 2 个未关闭友链申请，站长本人不受限）
+		const authorLogin = issue.user?.login;
+		if (authorLogin && authorLogin !== owner) {
+			const openIssuesRes = await github.rest.issues.listForRepo({
+				owner,
+				repo,
+				state: "open",
+				creator: authorLogin,
+				per_page: 20,
+			});
+			const otherPendingFriendIssues = openIssuesRes.data.filter(
+				(it) =>
+					!it.pull_request &&
+					it.number !== issueNumber &&
+					((it.labels || []).some((l) => l.name === LABELS.FRIEND) ||
+						(it.title || "").includes("[友链申请]")),
+			);
+			if (otherPendingFriendIssues.length >= 2) {
+				await github.rest.issues.createComment({
+					owner,
+					repo,
+					issue_number: issueNumber,
+					body: `⚠️ **提交过于频繁**：检测到你名下当前已有 ${otherPendingFriendIssues.length} 个待处理的友链申请（如 #${otherPendingFriendIssues[0].number}），请勿重复创建。请回到原 Issue 修改或回复评论，本申请将自动关闭。`,
+				});
+				await github.rest.issues.update({
+					owner,
+					repo,
+					issue_number: issueNumber,
+					state: "closed",
+					state_reason: "not_planned",
+				});
+				return;
+			}
+		}
+
+		await syncLabels(github, owner, repo, issueNumber, {
+			add: [LABELS.FRIEND, LABELS.CHECKING],
+		});
 
 		const formData = parseIssueBody(body);
 		if (!formData.site_name || !formData.site_url || !formData.avatar || !formData.friend_page) {
@@ -451,6 +492,22 @@ module.exports = async function ({ github, context }) {
 				repo,
 				issue_number: issueNumber,
 				body: "❌ 友链信息不完整或链接协议不合法（仅支持 `http://` 或 `https://`），请编辑 Issue 补充完整。",
+			});
+			return;
+		}
+
+		// 门禁 0：查重拦截（已存在域名不允许重复提交或覆盖）
+		const repoRoot = process.env.GITHUB_WORKSPACE || process.cwd();
+		const dupFile = findDuplicateFriend(repoRoot, formData.site_url);
+		if (dupFile) {
+			await syncLabels(github, owner, repo, issueNumber, {
+				remove: [LABELS.CHECKING, LABELS.NEEDS_UPDATE],
+			});
+			await github.rest.issues.createComment({
+				owner,
+				repo,
+				issue_number: issueNumber,
+				body: `⚠️ **该站点已在友链列表中**（已存在记录：\`${dupFile}\`），无需重复提交！\n\n如需修改站点头像、描述或域名，请在博客友链页评论区留言或直接联系站长处理。`,
 			});
 			return;
 		}
@@ -550,7 +607,6 @@ module.exports = async function ({ github, context }) {
 
 		// 所有检测全部通过！
 		const isDryRun = process.env.DRY_RUN === "true";
-		const repoRoot = process.env.GITHUB_WORKSPACE || process.cwd();
 		const result = writeFriendMarkdown(repoRoot, formData, isDryRun);
 
 		await syncLabels(github, owner, repo, issueNumber, {
@@ -564,12 +620,11 @@ module.exports = async function ({ github, context }) {
 				repo,
 				issue_number: issueNumber,
 				body: [
-					"✅ **[演习模式] 全部 4 道校验已通过！**（未写入仓库，仅预览生成结果）",
+					"✅ **[演习模式] 全部校验已通过！**（未写入仓库，仅预览生成结果）",
 					"",
 					`- **检测方式**：\`${check.via}\``,
 					`- **匹配反链**：\`${check.matchedHref}\``,
 					`- **目标文件**：\`${FRIENDS_DIR_REL}/${result.fileName}\``,
-					`- **操作类型**：${result.isUpdate ? "更新已有友链" : "新增友链"}`,
 					"",
 					"即将生成的 Markdown 内容：",
 					"```markdown",
@@ -588,8 +643,7 @@ module.exports = async function ({ github, context }) {
 
 		const hasDiff = spawnSync("git", ["diff", "--cached", "--quiet"], { cwd: repoRoot }).status !== 0;
 		if (hasDiff) {
-			const actionText = result.isUpdate ? "更新" : "添加";
-			runGit(["commit", "-m", `feat(friends): 自动${actionText}友链 ${formData.site_name}`], repoRoot);
+			runGit(["commit", "-m", `feat(friends): 自动添加友链 ${formData.site_name}`], repoRoot);
 			runGit(["pull", "--rebase", "origin", "main"], repoRoot);
 			runGit(["push", "origin", "HEAD:main"], repoRoot);
 		}

@@ -67,7 +67,9 @@ export default defineConfig({
 			],
 			smoothScrolling: false,
 			cache: true,
-			preload: true,
+			// 悬停即预载目标页（关闭 visible 避免首屏空闲批量抓取所有链接）；
+			// 配合 src/utils/swup-css-prefetch.ts 预取按页拆包样式表
+			preload: { hover: true, visible: false },
 			accessibility: true,
 			updateHead: true,
 			updateBodyClass: false,

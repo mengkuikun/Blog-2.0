@@ -2,8 +2,10 @@ import { expressiveCodeConfig, siteConfig } from "@/config";
 import { BANNER_HEIGHT_HOME } from "@/constants/constants";
 import { pathsEqual, url } from "@/utils/url-utils";
 import { updateMainGridCols } from "./grid-layout-utils";
+import { finishProgressBar, startProgressBar } from "./progress-bar";
 import { initCustomScrollbar } from "./scrollbar-utils";
 import { updateSidebarComponentsVisibility } from "./sidebar-utils";
+import { installSwupCssPrefetch } from "./swup-css-prefetch";
 
 declare global {
 	interface Window {
@@ -258,14 +260,8 @@ export function initSwupLifecycle(): void {
 				});
 				document.body.style.overflow = "";
 
-				// Start progress bar
-				const progressBar = document.getElementById("progress-bar");
-				if (progressBar) {
-					progressBar.classList.remove("finishing", "done");
-					// Force reflow so the animation restarts cleanly
-					void progressBar.offsetWidth;
-					progressBar.classList.add("loading");
-				}
+				// Start progress bar (WAAPI transform: scaleX，全程合成线程，无强制重排)
+				startProgressBar();
 
 				// Control mobile banner visibility with improved staging animation
 				const isMobile = window.innerWidth < 1024;
@@ -492,18 +488,7 @@ export function initSwupLifecycle(): void {
 
 		window.swup.hooks.on("visit:end", (_visit: { to: { url: string } }) => {
 			// Finish progress bar
-			const progressBar = document.getElementById("progress-bar");
-			if (progressBar) {
-				progressBar.classList.remove("loading");
-				progressBar.classList.add("finishing");
-				setTimeout(() => {
-					progressBar.classList.remove("finishing");
-					progressBar.classList.add("done");
-					setTimeout(() => {
-						progressBar.classList.remove("done");
-					}, 150);
-				}, 100);
-			}
+			finishProgressBar();
 
 			setTimeout(() => {
 				const heightExtend = document.getElementById("page-height-extend");
@@ -528,4 +513,5 @@ export function initSwupLifecycle(): void {
 	} else {
 		document.addEventListener("swup:enable", setup);
 	}
+	installSwupCssPrefetch();
 }

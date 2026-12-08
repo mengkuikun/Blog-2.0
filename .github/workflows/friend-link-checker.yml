@@ -22,6 +22,8 @@ jobs:
         with:
           fetch-depth: 0
           ref: main
+          # 配置 FRIEND_BOT_TOKEN (PAT) 后可在合并友链时自动触发下游友链截图工作流；未配置则自动退回 GITHUB_TOKEN
+          token: ${{ secrets.FRIEND_BOT_TOKEN || secrets.GITHUB_TOKEN }}
 
       - uses: pnpm/action-setup@v4
         with:
@@ -42,8 +44,8 @@ jobs:
       - name: 执行自动审批脚本
         uses: actions/github-script@v7
         env:
-          # 演习模式开关："true" 时仅演习检测并预览结果，不写入仓库；测通后改为 "false" 正式上线
-          DRY_RUN: "true"
+          # 正式启用自动审批与写入仓库（若需临时切回演习预览，改为 "true" 即可）
+          DRY_RUN: "false"
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |

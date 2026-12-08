@@ -1,4 +1,5 @@
 <script lang="ts">
+import "@/styles/pages/music-visualizer.css";
 import { onDestroy, onMount } from "svelte";
 import { musicPlayerConfig } from "@/config/musicConfig";
 import { AudioAnalyzer } from "./AudioAnalyzer";

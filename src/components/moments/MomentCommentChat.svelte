@@ -1,4 +1,5 @@
 <script lang="ts">
+import "@/styles/components/guestbook-chat.css";
 import {
 	addComment,
 	deleteComment,
@@ -1574,8 +1575,8 @@ onMount(() => {
 		border: 0;
 		padding: 0;
 		background: oklch(0 0 0 / 0.28);
-		backdrop-filter: blur(12px) saturate(1.15);
 		-webkit-backdrop-filter: blur(12px) saturate(1.15);
+		backdrop-filter: blur(12px) saturate(1.15);
 	}
 
 	.moment-comment-modal__panel {
@@ -1592,8 +1593,8 @@ onMount(() => {
 		height: 100%;
 		min-height: 0;
 		background: oklch(1 0 0 / 0.78);
-		backdrop-filter: blur(22px) saturate(1.4);
 		-webkit-backdrop-filter: blur(22px) saturate(1.4);
+		backdrop-filter: blur(22px) saturate(1.4);
 		border: 1px solid oklch(1 0 0 / 0.55);
 		box-shadow:
 			0 8px 32px oklch(0 0 0 / 0.14),
@@ -1673,8 +1674,8 @@ onMount(() => {
 			border-right: 0;
 			/* 全屏面板直接不透明：不再透视背后的说说列表，也省掉 backdrop-filter 开销 */
 			background: var(--float-panel-bg);
-			backdrop-filter: none;
 			-webkit-backdrop-filter: none;
+			backdrop-filter: none;
 		}
 
 		/* 移动端弹窗是 fixed 全屏，已盖住 MobileDock，输入框无需为 dock 预留 6.25rem，直接贴底 */

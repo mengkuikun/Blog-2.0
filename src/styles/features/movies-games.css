@@ -56,8 +56,8 @@ html.dark .mg-card:hover {
   font-weight: 600;
   letter-spacing: .04em;
   color: #fff;
-  backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
   z-index: 3;
 }
 
@@ -71,8 +71,8 @@ html.dark .mg-card:hover {
   padding: 3px 8px 3px 6px;
   border-radius: 9999px;
   background: rgba(0,0,0,.48);
-  backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
   font-size: 11px;
   font-weight: 700;
   color: #fff;
@@ -117,8 +117,8 @@ html.dark .mg-card:hover {
   padding: 2px 8px;
   border-radius: 9999px;
   background: rgba(255,255,255,.15);
-  backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
   color: rgba(255,255,255,.85);
 }
 
@@ -126,8 +126,8 @@ html.dark .mg-card:hover {
   position: absolute;
   inset: 0;
   background: rgba(0,0,0,.76);
-  backdrop-filter: blur(3px);
   -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
   opacity: 0;
   transition: opacity .25s ease;
   display: flex;

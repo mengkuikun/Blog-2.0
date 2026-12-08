@@ -7,16 +7,37 @@
  * 滑到无子菜单的导航项或移出导航栏时平滑收起。
  */
 
+export interface NavbarItemMetric {
+	left: number;
+	top: number;
+	width: number;
+	height: number;
+}
+
 interface PanelElements {
 	panel: HTMLElement;
 	box: HTMLElement;
 	arrow: HTMLElement;
 	pages: Map<number, HTMLElement>;
+	containers: Map<
+		number,
+		{ container: HTMLElement; trigger: HTMLElement | null }
+	>;
+}
+
+interface PageSize {
+	width: number;
+	height: number;
 }
 
 /** 键盘 Enter/ArrowDown 打开后的「钉住」态：悬停不再抢占，Escape/外点/导航才收起 */
 let pinnedIndex: number | null = null;
 let delegationInitialized = false;
+let cachedElements: PanelElements | null = null;
+const pageSizeCache = new Map<number, PageSize>();
+let activeOpenIndex: number | null = null;
+let openRafId = 0;
+let openToken = 0;
 
 function parseIndex(raw: string | undefined): number | null {
 	if (raw === undefined) return null;
@@ -25,13 +46,22 @@ function parseIndex(raw: string | undefined): number | null {
 }
 
 function getPanelElements(): PanelElements | null {
+	if (cachedElements && document.contains(cachedElements.panel)) {
+		return cachedElements;
+	}
 	const panel = document.querySelector<HTMLElement>(
 		"[data-navbar-dropdown-panel]",
 	);
-	if (!panel) return null;
+	if (!panel) {
+		cachedElements = null;
+		return null;
+	}
 	const box = panel.querySelector<HTMLElement>(".navbar-dropdown-box");
 	const arrow = panel.querySelector<HTMLElement>(".navbar-dropdown-arrow");
-	if (!box || !arrow) return null;
+	if (!box || !arrow) {
+		cachedElements = null;
+		return null;
+	}
 
 	const pages = new Map<number, HTMLElement>();
 	panel
@@ -40,37 +70,94 @@ function getPanelElements(): PanelElements | null {
 			const index = parseIndex(page.dataset.dropdownPage);
 			if (index !== null) pages.set(index, page);
 		});
-	return { panel, box, arrow, pages };
+
+	const containers = new Map<
+		number,
+		{ container: HTMLElement; trigger: HTMLElement | null }
+	>();
+	document
+		.querySelectorAll<HTMLElement>("[data-dropdown]")
+		.forEach((container) => {
+			const index = parseIndex(container.dataset.dropdownIndex);
+			if (index !== null) {
+				containers.set(index, {
+					container,
+					trigger: container.querySelector<HTMLElement>(
+						"[data-dropdown-trigger]",
+					),
+				});
+			}
+		});
+
+	cachedElements = { panel, box, arrow, pages, containers };
+	return cachedElements;
+}
+
+export function invalidateNavbarDropdownCache(): void {
+	pageSizeCache.clear();
 }
 
 function getItemIndex(item: HTMLElement): number | null {
 	return parseIndex(item.dataset.dropdownIndex);
 }
 
-function getActivePageIndex(elements: PanelElements): number | null {
-	for (const [index, page] of elements.pages) {
-		if (page.classList.contains("is-active")) return index;
+/**
+ * 批量读取并缓存所有内容页的真实宽高（在写入任何样式类之前集中读，消除读写交替回流）。
+ */
+function ensurePageSize(
+	elements: PanelElements,
+	index: number,
+	page: HTMLElement,
+): PageSize {
+	const cached = pageSizeCache.get(index);
+	if (cached && cached.width > 0 && cached.height > 0) return cached;
+
+	for (const [pageIdx, pageEl] of elements.pages) {
+		const width = pageEl.offsetWidth;
+		const height = pageEl.offsetHeight;
+		if (width > 0 && height > 0) {
+			pageSizeCache.set(pageIdx, { width, height });
+		}
 	}
-	return null;
+	return (
+		pageSizeCache.get(index) ?? {
+			width: page.offsetWidth,
+			height: page.offsetHeight,
+		}
+	);
 }
 
 /**
- * 面板定位：面板左缘对齐导航项左缘，箭头对齐导航项中心，
- * 箱体尺寸切换到目标内容页（left/宽高均有过渡，产生滑动效果）。
+ * 面板定位：优先使用调用方透传的缓存坐标与缓存页宽高，实现悬停滑过零布局读取；
+ * 位移通过 CSS 变量驱动纯 GPU transform 合成。
  */
-function positionPanel(
+function applyPanelPosition(
 	elements: PanelElements,
-	item: HTMLElement,
-	page: HTMLElement,
+	left: number,
+	itemWidth: number,
+	size: PageSize,
 ): void {
+	elements.panel.style.setProperty("--dropdown-x", `${left}px`);
+	elements.arrow.style.setProperty(
+		"--arrow-x",
+		`calc(${itemWidth / 2}px - 0.375rem)`,
+	);
+	elements.box.style.width = `${size.width}px`;
+	elements.box.style.height = `${size.height}px`;
+}
+
+function readItemCoords(
+	item: HTMLElement,
+	metric?: NavbarItemMetric,
+): { left: number; width: number } | null {
+	if (metric) {
+		return { left: metric.left, width: metric.width };
+	}
 	const navContainer = item.parentElement;
-	if (!navContainer) return;
+	if (!navContainer) return null;
 	const navRect = navContainer.getBoundingClientRect();
 	const rect = item.getBoundingClientRect();
-	elements.panel.style.left = `${rect.left - navRect.left}px`;
-	elements.arrow.style.left = `calc(${rect.width / 2}px - 0.375rem)`;
-	elements.box.style.width = `${page.offsetWidth}px`;
-	elements.box.style.height = `${page.offsetHeight}px`;
+	return { left: rect.left - navRect.left, width: rect.width };
 }
 
 function freezePanelTransitions(elements: PanelElements): void {
@@ -85,16 +172,26 @@ function unfreezePanelTransitions(elements: PanelElements): void {
 	elements.box.style.transition = "";
 }
 
-function syncTriggerStates(activeIndex: number | null): void {
-	document
-		.querySelectorAll<HTMLElement>("[data-dropdown]")
-		.forEach((container) => {
-			const trigger = container.querySelector("[data-dropdown-trigger]");
-			const index = getItemIndex(container);
-			const isActive = index !== null && index === activeIndex;
-			container.classList.toggle("is-dropdown-open", isActive);
-			trigger?.setAttribute("aria-expanded", String(isActive));
-		});
+function syncTriggerStates(
+	elements: PanelElements,
+	activeIndex: number | null,
+): void {
+	if (activeOpenIndex === activeIndex) return;
+	if (activeOpenIndex !== null) {
+		const prev = elements.containers.get(activeOpenIndex);
+		if (prev) {
+			prev.container.classList.remove("is-dropdown-open");
+			prev.trigger?.setAttribute("aria-expanded", "false");
+		}
+	}
+	if (activeIndex !== null) {
+		const next = elements.containers.get(activeIndex);
+		if (next) {
+			next.container.classList.add("is-dropdown-open");
+			next.trigger?.setAttribute("aria-expanded", "true");
+		}
+	}
+	activeOpenIndex = activeIndex;
 }
 
 function activatePage(
@@ -109,41 +206,73 @@ function activatePage(
 	return page;
 }
 
-function openForItem(item: HTMLElement, index: number): void {
+function openForItem(
+	item: HTMLElement,
+	index: number,
+	metric?: NavbarItemMetric,
+): void {
 	const elements = getPanelElements();
 	if (!elements) return;
-	const page = activatePage(elements, index);
-	if (!page) return;
+	const targetPage = elements.pages.get(index);
+	if (!targetPage) return;
+
+	// 严格遵循“先集中读，后集中写”：在修改任何 class 前拿完坐标与页尺寸
+	const coords = readItemCoords(item, metric);
+	if (!coords) return;
+	const size = ensurePageSize(elements, index, targetPage);
+
+	if (openRafId) {
+		cancelAnimationFrame(openRafId);
+		openRafId = 0;
+	}
+	openToken += 1;
+	const currentToken = openToken;
+
+	activatePage(elements, index);
 
 	const wasOpen = elements.panel.classList.contains("is-open");
 	if (!wasOpen) {
-		// 收起态下打开不做滑动过渡：直接就位后淡入，避免从上次旧位置闪过
+		// 收起态打开：先冻结过渡并落位，下一帧再解冻过渡并加 is-open 淡入，
+		// 既避免从上次旧位置闪过，又彻底消除 void offsetWidth 同步强制回流
 		freezePanelTransitions(elements);
-		positionPanel(elements, item, page);
-		void elements.panel.offsetWidth;
-		unfreezePanelTransitions(elements);
-		elements.panel.classList.add("is-open");
+		applyPanelPosition(elements, coords.left, coords.width, size);
+		openRafId = requestAnimationFrame(() => {
+			openRafId = 0;
+			if (currentToken !== openToken) return;
+			unfreezePanelTransitions(elements);
+			elements.panel.classList.add("is-open");
+		});
 	} else {
-		positionPanel(elements, item, page);
+		unfreezePanelTransitions(elements);
+		applyPanelPosition(elements, coords.left, coords.width, size);
 	}
-	syncTriggerStates(index);
+	syncTriggerStates(elements, index);
 }
 
 export function closeNavbarDropdownPanel(): void {
 	pinnedIndex = null;
+	openToken += 1;
+	if (openRafId) {
+		cancelAnimationFrame(openRafId);
+		openRafId = 0;
+	}
 	const elements = getPanelElements();
 	if (!elements) return;
+	unfreezePanelTransitions(elements);
 	elements.panel.classList.remove("is-open");
 	elements.pages.forEach((inactivePage) => {
 		inactivePage.classList.remove("is-active");
 	});
-	syncTriggerStates(null);
+	syncTriggerStates(elements, null);
 }
 
 /**
  * 悬停驱动的面板同步：item 传 null 表示鼠标已离开导航行。
  */
-export function syncNavbarDropdownOnHover(item: HTMLElement | null): void {
+export function syncNavbarDropdownOnHover(
+	item: HTMLElement | null,
+	metric?: NavbarItemMetric,
+): void {
 	if (pinnedIndex !== null) return;
 	const elements = getPanelElements();
 	if (!elements) return;
@@ -156,7 +285,7 @@ export function syncNavbarDropdownOnHover(item: HTMLElement | null): void {
 		closeNavbarDropdownPanel();
 		return;
 	}
-	openForItem(item, index);
+	openForItem(item, index, metric);
 }
 
 /** 键盘打开（钉住）：Enter / ArrowDown 在触发器上触发 */
@@ -172,17 +301,19 @@ export function isNavbarDropdownPinned(): boolean {
 }
 
 /** 窗口/布局尺寸变化后，让打开中的面板重新对齐当前导航项 */
-export function repositionNavbarDropdown(): void {
+export function repositionNavbarDropdown(metric?: NavbarItemMetric): void {
 	if (pinnedIndex !== null) return;
 	const elements = getPanelElements();
 	if (!elements?.panel.classList.contains("is-open")) return;
-	const index = getActivePageIndex(elements);
+	const index = activeOpenIndex;
 	if (index === null) return;
-	const item = document.querySelector<HTMLElement>(
-		`[data-dropdown-index="${index}"]`,
-	);
+	const entry = elements.containers.get(index);
 	const page = elements.pages.get(index);
-	if (item && page) positionPanel(elements, item, page);
+	if (!entry || !page) return;
+	const coords = readItemCoords(entry.container, metric);
+	if (!coords) return;
+	const size = ensurePageSize(elements, index, page);
+	applyPanelPosition(elements, coords.left, coords.width, size);
 }
 
 /**

@@ -5,6 +5,7 @@ import path from "node:path";
 import { domainToUnicode } from "node:url";
 import Comment from "@components/comment/index.astro";
 import Markdown from "@components/common/Markdown.astro";
+import FriendApply from "@components/features/FriendApply.astro";
 import FriendCard from "@components/features/FriendCard.astro";
 import { removeFileExtension } from "@utils/url-utils";
 import { Icon } from "astro-icon/components";
@@ -224,6 +225,8 @@ const description = i18n(I18nKey.friendsDescription);
           </section>
         )
       }
+
+      <FriendApply />
 
       <Markdown class="mt-2">
         <Content />
@@ -469,15 +472,7 @@ const description = i18n(I18nKey.friendsDescription);
     })();
   </script>
 
-  <!-- "添加友链" 按钮滚动到评论区 -->
-  <script slot="head" is:inline>
-    document.addEventListener('click', function(e) {
-      var btn = e.target.closest('#btn-add-friend');
-      if (!btn) return;
-      var comment = document.querySelector('.comment-container, #waline, #tcomment, .giscus');
-      if (comment) { comment.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
-    });
-  </script>
+  <!-- "添加友链" 按钮由 FriendApply.astro 内统一接管（滚动至申请表单并聚焦） -->
 
   <!-- 友链卡片交互：光晕跟随 / 整卡点击 / 头像懒加载 / 状态注入
        （守卫防 document 级监听重复注册；Swup 导航后新 DOM 的 inline script 会重新执行，
