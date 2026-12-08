@@ -208,8 +208,9 @@ a.changelog-card__inner {
 
 .changelog-card__meta {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
-	gap: 0.5rem;
+	gap: 0.125rem 0.4rem;
 	font-size: 0.75rem;
 	line-height: 1.4;
 }
@@ -220,6 +221,7 @@ a.changelog-card__inner {
 	align-items: center;
 	gap: 0.3125rem;
 	font-weight: 700;
+	white-space: nowrap;
 }
 
 .changelog-card__type::before {
@@ -233,6 +235,9 @@ a.changelog-card__inner {
 
 .changelog-card[data-type="feat"] {
 	--changelog-type-color: #1d9e75;
+}
+.changelog-card[data-type="perf"] {
+	--changelog-type-color: #3b82f6;
 }
 .changelog-card[data-type="fix"] {
 	--changelog-type-color: #e24b4a;
@@ -254,6 +259,7 @@ a.changelog-card__inner {
 
 .changelog-card__date {
 	color: var(--content-meta);
+	white-space: nowrap;
 }
 
 .changelog-card__title { /* square card: clamp to 2 lines */
@@ -452,6 +458,9 @@ html.changelog-dialog-open {
 
 .changelog-dialog__type[data-type="feat"] {
 	color: #1d9e75;
+}
+.changelog-dialog__type[data-type="perf"] {
+	color: #3b82f6;
 }
 .changelog-dialog__type[data-type="fix"] {
 	color: #e24b4a;

@@ -5,8 +5,7 @@ type: fix
 description: 修复分享海报保存按钮暗色模式白底白字与刺眼问题，并补全海报无封面时的多重优雅兜底机制
 ---
 
-## 分享海报暗色适配与无封面兜底修复
-
+## 问题修复
 - **问题原因分析**：
   - **保存海报按钮缺陷**：
     - `SharePoster.svelte` 内部使用行内样式 `style="background-color: {themeColor};"` 绑定由 `--primary` 变量计算出的颜色；

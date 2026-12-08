@@ -5,8 +5,7 @@ type: fix
 description: 消除 Swup 客户端切页时因残缺两列网格兜底导致的右侧边栏位移跳动，对齐 SideBar 服务端文章详情页判定
 ---
 
-## 缺陷修复与体验优化
-
+## 问题修复
 ### 1. 修复客户端切页时右侧栏组件偶然位移至左下方的缺陷 (fix)
 - **根因分析**：
   - 在 `src/utils/swup-lifecycle-controller.ts` 的 `content:replace` 生命周期钩子中，当 Swup SPA 导航在特定路由切换或新页面 DOM 挂载尚未注入 `#grid-class-carrier` 时，原代码使用硬编码兜底值 `"grid-cols-1 md:grid-cols-[17.5rem_1fr]"`。

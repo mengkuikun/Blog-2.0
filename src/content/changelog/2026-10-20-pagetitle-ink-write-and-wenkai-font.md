@@ -1,12 +1,11 @@
 ---
 version: "v1.54.0"
 date: 2026-10-20
-type: feature
+type: style
 description: 复刻 MMZMING 博客 PageTitle 墨水签写动画，引入霞鹜文楷手写体，支持英文小眉题与图标自适应对齐，保持原版极简纯图标排版，修复分类页标签展开缺陷
 ---
 
-## 页面大标题（PageTitle）墨水签写动效与霞鹜文楷字体
-
+## 样式调整
 - **复刻经典 SVG 笔画签写动画与硬件级顺滑度调优**：
   - 深度参考并吸收 MMZMING 大佬的页面大标题设计，为 `PageTitle` 组件构建了隐藏度量层（`.page-title__measure`）与绝对定位双层 SVG 文本架构；
   - **优雅大写英文小眉题（`.page-title__eyebrow`）**：标题上方搭配等宽字体大写英文小眉题，字距微调舒展；当标题带有左侧图标时，英文眉题自动向右缩进对齐中文首字，层次分明；
@@ -27,8 +26,7 @@ description: 复刻 MMZMING 博客 PageTitle 墨水签写动画，引入霞鹜�
   - **「导航」与「关于」板块**：网站导航（`/projects/`）、我的设备（`/equipment/`）、关于小窝（`/about/`）、友情链接（`/friends/`）、赞助支持（`/sponsor/`）、应用展示（`/apps/`）；
   - **「文章」与基础功能页**：文章列表（`/posts/`）、归档时光轴（`/archive/`）、分类中心（`/categories/`）、分类详情页（`/categories/[...category]/`）、全站搜索（`/search/`）、RSS订阅中心（`/rss/`）。全站所有列表与内容索引页面大标题风格彻底统一。
 
-## 缺陷与体验修复
-
+## 问题修复
 - **修复标签折叠展开点击无响应**：
   - 彻底解决分类页面内联脚本位于 Swup 容器外部导致 SPA 导航时不执行的缺陷，将脚本移入容器内部；
   - 修正生命周期事件名拼写错误（`swup:content:replace` → `swup:content:replaced`），并采用全局事件委托与单例保护守卫（`window.__categoryTagToggleDelegated`），确保无论首屏刷新还是无刷新跳转均能瞬时展开与收起。

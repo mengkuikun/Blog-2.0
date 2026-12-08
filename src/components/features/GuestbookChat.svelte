@@ -14,6 +14,7 @@ import {
 	Check,
 	ChevronDown,
 	ChevronUp,
+	Fingerprint,
 	LoaderCircle,
 	RefreshCw,
 	RotateCcw,
@@ -48,6 +49,14 @@ import {
 	mergeGuestbookMessages,
 	normalizeGuestbookComment,
 } from "@/utils/guestbook-chat";
+import {
+	AUTH_CHANGED_EVENT,
+	loadSharedAuthUser,
+	loadSharedProfile,
+	PROFILE_CHANGED_EVENT,
+	saveSharedAuthUser,
+	saveSharedProfile,
+} from "@/utils/waline-auth";
 import GuestbookChatComposer from "./GuestbookChatComposer.svelte";
 import GuestbookChatMessage from "./GuestbookChatMessage.svelte";
 
@@ -63,6 +72,7 @@ const PROFILE_STORAGE_KEY = "guestbook-chat-profile";
 const AUTH_STORAGE_KEY = "guestbook-chat-auth";
 const DRAFT_STORAGE_KEY = "guestbook-chat-draft";
 const PENDING_STORAGE_KEY = "guestbook-chat-pending-messages";
+const FINGERPRINT_STORAGE_KEY = "guestbook-chat-show-fingerprint";
 const serverURL = commentConfig.waline?.serverURL ?? "";
 const lang = commentConfig.waline?.lang ?? "zh-CN";
 const loginMode = commentConfig.waline?.login ?? "enable";
@@ -91,6 +101,7 @@ let memberPanel = $state<HTMLElement | null>(null);
 let memberToggle = $state<HTMLButtonElement | null>(null);
 let sidebarOpen = $state(false);
 let auditSidebarOpen = $state(false);
+let showFingerprint = $state(true);
 let auditPanel = $state<HTMLElement | null>(null);
 let auditToggle = $state<HTMLButtonElement | null>(null);
 let showScrollToBottom = $state(false);
@@ -365,33 +376,11 @@ function isProfile(value: unknown): value is GuestbookProfile {
 }
 
 function readAuthentication(): GuestbookAuthUser | null {
-	const sessionUser = readStoredValue<unknown>(
-		sessionStorage,
-		AUTH_STORAGE_KEY,
-	);
-	if (isAuthUser(sessionUser)) return sessionUser;
-	const persistentUser = readStoredValue<unknown>(
-		localStorage,
-		AUTH_STORAGE_KEY,
-	);
-	if (!isAuthUser(persistentUser)) return null;
-	if (persistentUser.type === "administrator") {
-		removeStoredValue(localStorage, AUTH_STORAGE_KEY);
-		writeStoredValue(sessionStorage, AUTH_STORAGE_KEY, persistentUser);
-	}
-	return persistentUser;
+	return loadSharedAuthUser();
 }
 
 function persistAuthentication(user: GuestbookAuthUser) {
-	removeStoredValue(localStorage, AUTH_STORAGE_KEY);
-	removeStoredValue(sessionStorage, AUTH_STORAGE_KEY);
-	const storage =
-		user.type === "administrator"
-			? sessionStorage
-			: user.remember
-				? localStorage
-				: sessionStorage;
-	writeStoredValue(storage, AUTH_STORAGE_KEY, user);
+	saveSharedAuthUser(user);
 }
 
 function clearAuthentication() {
@@ -401,8 +390,7 @@ function clearAuthentication() {
 	deleteTarget = null;
 	messageActionError = null;
 	if (deleteDialog?.open) deleteDialog.close();
-	removeStoredValue(localStorage, AUTH_STORAGE_KEY);
-	removeStoredValue(sessionStorage, AUTH_STORAGE_KEY);
+	saveSharedAuthUser(null);
 }
 
 interface WalineTokenResponse {
@@ -1205,7 +1193,7 @@ function handleLogout() {
 
 function handleProfileChange(nextProfile: GuestbookProfile) {
 	profile = nextProfile;
-	writeStoredValue(localStorage, PROFILE_STORAGE_KEY, nextProfile);
+	saveSharedProfile(nextProfile);
 	composerError = "";
 }
 
@@ -1215,17 +1203,29 @@ function handleDraftChange(nextDraft: string) {
 	composerError = "";
 }
 
+function toggleFingerprint() {
+	showFingerprint = !showFingerprint;
+	writeStoredString(
+		localStorage,
+		FINGERPRINT_STORAGE_KEY,
+		showFingerprint ? "1" : "0",
+	);
+}
+
 let initialLoadQueued = false;
 
 onMount(() => {
-	const storedProfile = readStoredValue<unknown>(
-		localStorage,
-		PROFILE_STORAGE_KEY,
-	);
-	if (isProfile(storedProfile)) profile = storedProfile;
+	profile = loadSharedProfile();
 	if (loginMode === "disable") clearAuthentication();
 	else authUser = readAuthentication();
 	draft = readStoredString(localStorage, DRAFT_STORAGE_KEY);
+	const savedFingerprint = readStoredString(
+		localStorage,
+		FINGERPRINT_STORAGE_KEY,
+	);
+	if (savedFingerprint === "0" || savedFingerprint === "false") {
+		showFingerprint = false;
+	}
 	isOffline = !navigator.onLine;
 	const returnedToken = new URL(window.location.href).searchParams.get("token");
 	void initializeGuestbook(returnedToken);
@@ -1236,7 +1236,17 @@ onMount(() => {
 	const handleTriggerSync = () => {
 		void syncLatest();
 	};
+	const handleSharedAuth = (event: Event) => {
+		const nextUser = (event as CustomEvent<GuestbookAuthUser | null>).detail;
+		authUser = nextUser ?? null;
+	};
+	const handleSharedProfile = (event: Event) => {
+		const nextProfile = (event as CustomEvent<GuestbookProfile>).detail;
+		if (nextProfile) profile = nextProfile;
+	};
 	window.addEventListener("guestbook:trigger-sync", handleTriggerSync);
+	window.addEventListener(AUTH_CHANGED_EVENT, handleSharedAuth);
+	window.addEventListener(PROFILE_CHANGED_EVENT, handleSharedProfile);
 
 	return () => {
 		dataController?.abort();
@@ -1248,6 +1258,8 @@ onMount(() => {
 		window.removeEventListener("online", handleOnline);
 		window.removeEventListener("offline", handleOffline);
 		window.removeEventListener("guestbook:trigger-sync", handleTriggerSync);
+		window.removeEventListener(AUTH_CHANGED_EVENT, handleSharedAuth);
+		window.removeEventListener(PROFILE_CHANGED_EVENT, handleSharedProfile);
 	};
 });
 </script>
@@ -1327,6 +1339,7 @@ onMount(() => {
 								? accessibleMessages.find((candidate) => candidate.id === message.replyToId)
 								: undefined}
 							timeLabel={formatMessageTime(message.createdAt)}
+							{showFingerprint}
 							canManage={canManageMessage(message)}
 							canAudit={authUser?.type === "administrator"}
 							isEditing={editingMessageId === message.id}
@@ -1570,6 +1583,21 @@ onMount(() => {
 						{#if announcements.length > 0}
 							<span class="guestbook-chat__dock-chip-dot" aria-hidden="true"></span>
 						{/if}
+					</button>
+					<button
+						class:is-active={showFingerprint}
+						class="guestbook-chat__dock-chip guestbook-chat__dock-chip--fingerprint"
+						type="button"
+						onclick={toggleFingerprint}
+						aria-pressed={showFingerprint}
+						aria-label={showFingerprint
+							? i18n(I18nKey.gbHideFingerprint)
+							: i18n(I18nKey.gbShowFingerprint)}
+						title={showFingerprint
+							? i18n(I18nKey.gbHideFingerprint)
+							: i18n(I18nKey.gbShowFingerprint)}
+					>
+						<Fingerprint size={18} aria-hidden="true" />
 					</button>
 					<button
 						bind:this={memberToggle}

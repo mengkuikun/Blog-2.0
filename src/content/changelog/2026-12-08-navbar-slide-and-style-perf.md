@@ -2,12 +2,11 @@
 version: "v1.57.1"
 date: 2026-12-08
 time: "14:00"
-type: improvement
+type: perf
 description: 全面治理顶部导航栏白色滑块掉帧问题：根除页脚每秒全页样式核爆、消除导航悬停同步回流、暂停隐藏资料卡空转动画并完成 14 份页面专属 CSS 按页拆包
 ---
 
-## 导航栏滑动与全站样式重算深度优化
-
+## 性能与体验优化
 - **根除每秒一次的全页面 `:has()` 样式重算核爆**（`src/components/layout/Footer.astro:167`、`src/styles/components/theme-transition.css:91`）：
   - 原页脚运行时间计时器每秒调用 `innerHTML` 销毁并重建 4 个 `<span>` 节点，触发挂在 `html` / `body` / `#main-grid` 上的 `:has()` 规则与 `MutationObserver`，导致每 1 秒全页重算 1,400~2,100+ 个 DOM 节点（耗时 18~60ms）；
   - 改为静态 `<span>` 仅更新 `.textContent`，配合 `IntersectionObserver` 与 `visibilitychange` 在页脚离开视口或标签页隐藏时暂停更新，并清理 `theme-transition.css` 中两条冗余 `body:has(#wallpaper-wrapper)` 规则。

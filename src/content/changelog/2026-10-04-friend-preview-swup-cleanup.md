@@ -5,8 +5,7 @@ type: fix
 description: 修复友链页面悬浮大图在 Swup SPA 导航切页后跟随光标游荡的问题
 ---
 
-## 友链悬浮大图预览切页销毁与 AbortController 生命周期规范化
-
+## 问题修复
 - **Swup SPA 切页残留与跟随游荡修复**：
   - **根因分析**：原实现将大图预览浮层 `#friend-preview` 挂载在 `document.body` 上，在通过 Swup SPA 导航切换至其他页面时，容器外的 Portal 浮层未被物理移除；同时 `mouseover`、`mouseout`、`mousemove` 等全局事件监听器未注销，且目标页面缺少 `.friend-card` 导致 `hidePreview()` 无法触发隐藏，浮层因此死锁在可见状态并随鼠标游荡。
   - **规范化改造（`src/pages/friends.astro:245`）**：

@@ -2,12 +2,11 @@
 version: "v1.53.0"
 date: 2026-10-09
 time: "20:45"
-type: feature
+type: feat
 description: 留言板专属流萤看板娘小助手上线：按需路由可见性、实时留言统计播报与拟人化互动问候
 ---
 
-## 核心功能与体验升级
-
+## 新功能
 ### 1. 留言板专属路由可见性 (feature)
 - **按需激活与极致节能**：
   - 在 `src/types/config.ts` 与 `src/config/pioConfig.ts` 扩展 `onlyOnGuestbook` 配置项；

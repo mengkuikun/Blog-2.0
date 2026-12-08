@@ -1,11 +1,16 @@
 <script lang="ts">
 import {
 	ArrowUp,
+	ChevronDown,
 	ImagePlus,
 	LoaderCircle,
+	LogIn,
+	LogOut,
 	Reply,
+	RotateCcw,
 	Smile,
 	TriangleAlert,
+	UserRound,
 	X,
 } from "lucide-svelte";
 import type { Snippet } from "svelte";
@@ -21,8 +26,9 @@ import type {
 	GuestbookImageAttachment,
 	GuestbookProfile,
 } from "@/types/guestbook-chat";
+import { getCachedEmojiPacks } from "@/utils/comment-api";
 import {
-	loadGuestbookEmojiPacks,
+	getGuestbookInitials,
 	uploadGuestbookImage,
 	WALINE_INLINE_IMAGE_SIZE_LIMIT,
 } from "@/utils/guestbook-chat";
@@ -72,9 +78,6 @@ let {
 
 const MAX_DRAFT_LENGTH = 300;
 const MAX_REMOTE_IMAGE_SIZE = 5 * 1024 * 1024;
-const MIN_MESSAGE_PANE_HEIGHT = 128;
-const RESIZE_KEYBOARD_STEP = 16;
-const emojiSources = commentConfig.waline?.emoji ?? [];
 const imageUploadURL = commentConfig.waline?.imageUploadURL ?? "";
 const maxImageSize = imageUploadURL
 	? MAX_REMOTE_IMAGE_SIZE
@@ -90,9 +93,9 @@ let textarea = $state<HTMLTextAreaElement | null>(null);
 let emojiTrigger = $state<HTMLButtonElement | null>(null);
 let emojiPanel = $state<HTMLDivElement | null>(null);
 let imageInput = $state<HTMLInputElement | null>(null);
-let profileDialog = $state<HTMLDialogElement | null>(null);
 let profileNickInput = $state<HTMLInputElement | null>(null);
 let showEmojiPicker = $state(false);
+let showProfileCard = $state(false);
 let isComposing = $state(false);
 let isLoadingEmojis = $state(false);
 let isUploadingImage = $state(false);
@@ -100,55 +103,58 @@ let pendingImage = $state<GuestbookImageAttachment | null>(null);
 let emojiError = $state("");
 let emojiPacks = $state<GuestbookEmojiPack[]>([]);
 let activeEmojiPackIndex = $state(0);
-let manualTextareaHeight = $state<number | null>(null);
-let resizePointerId = $state<number | null>(null);
 let profileDraft = $state<GuestbookProfile>({ nick: "", mail: "", link: "" });
-let profileDialogError = $state("");
-let resizeStartY = 0;
-let resizeStartHeight = 0;
+let profileError = $state("");
+let saveTimer: number | null = null;
+
+$effect(() => {
+	profileDraft = {
+		nick: profile.nick,
+		mail: profile.mail,
+		link: profile.link,
+	};
+});
 
 const inputDisabled = $derived(
 	isOffline || (loginMode === "force" && !authUser),
 );
 const authName = $derived(authUser?.display_name || i18n(I18nKey.gbVisitor));
 const activeEmojiPack = $derived(emojiPacks[activeEmojiPackIndex] ?? null);
-const hasGuestProfile = $derived(profile.nick.trim().length >= 2);
+const hasGuestProfile = $derived(profileDraft.nick.trim().length >= 2);
 const identityLabel = $derived(
 	authUser
 		? authName
 		: hasGuestProfile
-			? profile.nick
+			? profileDraft.nick.trim()
 			: i18n(I18nKey.gbNotLoggedIn),
 );
+const identityHint = $derived(
+	authUser
+		? authUser.type === "administrator"
+			? i18n(I18nKey.gbAdminRole)
+			: i18n(I18nKey.gbLoggedIn)
+		: hasGuestProfile
+			? profileDraft.mail.trim() || i18n(I18nKey.cmProfileSyncedHint)
+			: i18n(I18nKey.cmProfileFillHint),
+);
+const identityAvatar = $derived(authUser?.avatar || "");
+const identityInitials = $derived(
+	getGuestbookInitials(authUser ? authName : profileDraft.nick || "访"),
+);
 
-async function openGuestProfile() {
-	profileDraft = { ...profile };
-	profileDialogError = "";
-	if (!profileDialog?.open) profileDialog?.showModal();
-	document.body.style.overflow = "hidden";
-	await tick();
-	profileNickInput?.focus();
-}
-
-function closeGuestProfile() {
-	if (profileDialog?.open) profileDialog.close();
-	profileDialogError = "";
-	document.body.style.overflow = "";
-}
-
-function handleDialogLogin() {
-	closeGuestProfile();
-	onLogin();
-}
-
-function handleDialogLogout() {
-	closeGuestProfile();
-	onLogout();
+async function toggleProfileCard() {
+	showProfileCard = !showProfileCard;
+	profileError = "";
+	if (showProfileCard && !authUser) {
+		await tick();
+		profileNickInput?.focus();
+	}
 }
 
 function validateGuestProfile(nextProfile: GuestbookProfile): string {
-	if (nextProfile.nick.length < 2)
+	if (nextProfile.nick && nextProfile.nick.length < 2) {
 		return i18n(I18nKey.gbNicknameMinLength).replace("{min}", "2");
+	}
 	if (
 		nextProfile.mail &&
 		!/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(nextProfile.mail)
@@ -168,118 +174,48 @@ function validateGuestProfile(nextProfile: GuestbookProfile): string {
 	return "";
 }
 
-function saveGuestProfile() {
-	const nextProfile = {
+function flushProfileSave() {
+	if (saveTimer !== null) {
+		window.clearTimeout(saveTimer);
+		saveTimer = null;
+	}
+	const nextProfile: GuestbookProfile = {
 		nick: profileDraft.nick.trim(),
 		mail: profileDraft.mail.trim(),
 		link: profileDraft.link.trim(),
 	};
-	profileDialogError = validateGuestProfile(nextProfile);
-	if (profileDialogError) return;
-	onProfileChange(nextProfile);
-	onToolError("");
-	closeGuestProfile();
+	profileError = validateGuestProfile(nextProfile);
+	if (!profileError) {
+		onProfileChange(nextProfile);
+		onToolError("");
+	}
+}
+
+function scheduleProfileSave() {
+	if (saveTimer !== null) window.clearTimeout(saveTimer);
+	saveTimer = window.setTimeout(flushProfileSave, 260);
+}
+
+function resetGuestProfile() {
+	profileDraft = { nick: "", mail: "", link: "" };
+	profileError = "";
+	onProfileChange({ nick: "", mail: "", link: "" });
+}
+
+function handleLoginClick() {
+	showProfileCard = false;
+	onLogin();
+}
+
+function handleLogoutClick() {
+	showProfileCard = false;
+	onLogout();
 }
 
 function resizeTextarea() {
 	if (!textarea) return;
-	if (manualTextareaHeight !== null) return;
 	textarea.style.height = "auto";
-	textarea.style.height = `${Math.min(textarea.scrollHeight, 144)}px`;
-}
-
-function getTextareaHeightBounds() {
-	if (!textarea) return null;
-	const styles = getComputedStyle(textarea);
-	const minHeight = Number.parseFloat(styles.minHeight);
-	const cssMaxHeight = Number.parseFloat(styles.maxHeight);
-	const conversation = textarea.closest<HTMLElement>(
-		".guestbook-chat__conversation",
-	);
-	const composer = textarea.closest<HTMLElement>(
-		".guestbook-chat__composer-area",
-	);
-	const currentHeight = textarea.getBoundingClientRect().height;
-	const fixedComposerHeight = composer
-		? composer.getBoundingClientRect().height - currentHeight
-		: 0;
-	const availableHeight = conversation
-		? conversation.getBoundingClientRect().height -
-			fixedComposerHeight -
-			MIN_MESSAGE_PANE_HEIGHT
-		: window.innerHeight * 0.45;
-	const configuredMax = Number.isFinite(cssMaxHeight)
-		? cssMaxHeight
-		: window.innerHeight * 0.45;
-	const minimum = Number.isFinite(minHeight) ? minHeight : 56;
-
-	return {
-		min: minimum,
-		max: Math.max(minimum, Math.min(configuredMax, availableHeight)),
-	};
-}
-
-function setTextareaHeight(height: number) {
-	if (!textarea) return;
-	const bounds = getTextareaHeightBounds();
-	if (!bounds) return;
-	const nextHeight = Math.round(
-		Math.min(bounds.max, Math.max(bounds.min, height)),
-	);
-	manualTextareaHeight = nextHeight;
-	textarea.style.height = `${nextHeight}px`;
-}
-
-function startTextareaResize(event: PointerEvent) {
-	if (!textarea || event.button !== 0) return;
-	event.preventDefault();
-	resizePointerId = event.pointerId;
-	resizeStartY = event.clientY;
-	resizeStartHeight = textarea.getBoundingClientRect().height;
-	(event.currentTarget as HTMLButtonElement).setPointerCapture(event.pointerId);
-}
-
-function moveTextareaResize(event: PointerEvent) {
-	if (resizePointerId !== event.pointerId) return;
-	setTextareaHeight(resizeStartHeight + resizeStartY - event.clientY);
-}
-
-function finishTextareaResize(event: PointerEvent) {
-	if (resizePointerId !== event.pointerId) return;
-	const handle = event.currentTarget as HTMLButtonElement;
-	if (handle.hasPointerCapture(event.pointerId)) {
-		handle.releasePointerCapture(event.pointerId);
-	}
-	resizePointerId = null;
-}
-
-function handleResizeKeydown(event: KeyboardEvent) {
-	if (
-		!textarea ||
-		!["ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)
-	) {
-		return;
-	}
-	event.preventDefault();
-	const bounds = getTextareaHeightBounds();
-	if (!bounds) return;
-	const currentHeight = textarea.getBoundingClientRect().height;
-	if (event.key === "Home") setTextareaHeight(bounds.min);
-	else if (event.key === "End") setTextareaHeight(bounds.max);
-	else {
-		setTextareaHeight(
-			currentHeight +
-				(event.key === "ArrowUp"
-					? RESIZE_KEYBOARD_STEP
-					: -RESIZE_KEYBOARD_STEP),
-		);
-	}
-}
-
-function handleWindowResize() {
-	if (manualTextareaHeight !== null) {
-		setTextareaHeight(manualTextareaHeight);
-	}
+	textarea.style.height = `${Math.min(Math.max(textarea.scrollHeight, 64), 168)}px`;
 }
 
 function handleInput(event: Event) {
@@ -302,7 +238,10 @@ function handleKeydown(event: KeyboardEvent) {
 }
 
 function handleWindowKeydown(event: KeyboardEvent) {
-	if (event.key === "Escape") showEmojiPicker = false;
+	if (event.key === "Escape") {
+		showEmojiPicker = false;
+		showProfileCard = false;
+	}
 }
 
 function handleWindowPointerdown(event: PointerEvent) {
@@ -349,7 +288,7 @@ async function loadEmojis() {
 	isLoadingEmojis = true;
 	emojiError = "";
 	try {
-		emojiPacks = await loadGuestbookEmojiPacks(emojiSources);
+		emojiPacks = await getCachedEmojiPacks();
 		activeEmojiPackIndex = 0;
 	} catch (error) {
 		emojiError =
@@ -388,19 +327,31 @@ function openImagePicker() {
 }
 
 async function submitMessage() {
+	flushProfileSave();
 	if (!authUser && loginMode !== "force" && !hasGuestProfile) {
+		showProfileCard = true;
+		profileError = i18n(I18nKey.gbNicknameMinLength).replace("{min}", "2");
 		onToolError(
 			loginMode === "disable"
 				? i18n(I18nKey.gbGuestProfileRequiredDisabled)
 				: i18n(I18nKey.gbGuestProfileRequired),
 		);
+		await tick();
+		profileNickInput?.focus();
+		return;
+	}
+	if (!authUser && profileError) {
+		showProfileCard = true;
 		return;
 	}
 	const accepted = await onSend(
 		serializeEmojiShortcodes(draft.trim()),
 		pendingImage ?? undefined,
 	);
-	if (accepted) pendingImage = null;
+	if (accepted) {
+		pendingImage = null;
+		if (textarea) textarea.style.height = "";
+	}
 }
 
 async function handleImageSelection(event: Event) {
@@ -445,355 +396,347 @@ async function handleImageSelection(event: Event) {
 <svelte:window
 	onkeydown={handleWindowKeydown}
 	onpointerdown={handleWindowPointerdown}
-	onresize={handleWindowResize}
 />
 
-<footer class="guestbook-composer">
-	{#if replyTarget}
-		<div class="guestbook-composer__reply">
-			<Reply size={16} aria-hidden="true" />
-			<div>
-				<span>{i18n(I18nKey.gbComposerReplyTo).replace("{nick}", replyTarget.nick)}</span>
-				<small>{replyTarget.body.slice(0, 80)}</small>
-			</div>
+<div class="guestbook-composer-host">
+	<!-- 上方零重叠贴合的毛玻璃叠层身份背板（与评论区下挂叠层条上下呼应） -->
+	<div class="guestbook-composer__backplate" class:is-open={showProfileCard}>
+		<div class="guestbook-composer__backplate-bar">
 			<button
 				type="button"
-				onclick={onReplyCancel}
-				aria-label={i18n(I18nKey.gbCancelQuote)}
-				title={i18n(I18nKey.gbCancelQuote)}
+				class="guestbook-composer__identity-trigger"
+				onclick={() => void toggleProfileCard()}
+				aria-expanded={showProfileCard}
+				aria-controls="guestbook-profile-card"
+				title={i18n(I18nKey.gbGuestProfile)}
 			>
-				<X size={18} aria-hidden="true" />
+				<span class="guestbook-composer__identity-mark" aria-hidden="true">
+					{#if identityAvatar}
+						<img
+							src={identityAvatar}
+							alt=""
+							loading="lazy"
+							referrerpolicy="no-referrer"
+							onerror={(event) =>
+								((event.currentTarget as HTMLImageElement).style.display = "none")}
+						/>
+					{:else if hasGuestProfile || authUser}
+						<span>{identityInitials}</span>
+					{:else}
+						<UserRound size={12} />
+					{/if}
+				</span>
+				<span class="guestbook-composer__identity-name">{identityLabel}</span>
+				{#if authUser?.type === "administrator"}
+					<span class="guestbook-composer__identity-role">
+						{i18n(I18nKey.gbAdminRole)}
+					</span>
+				{/if}
+				<span class="guestbook-composer__identity-state">{identityHint}</span>
+				<ChevronDown
+					class={showProfileCard
+						? "guestbook-composer__identity-chevron is-open"
+						: "guestbook-composer__identity-chevron"}
+					size={14}
+					aria-hidden="true"
+				/>
 			</button>
-		</div>
-	{/if}
 
-	<div
-		class:is-resizing={resizePointerId !== null}
-		class="guestbook-composer__editor"
-	>
-		<button
-			class="guestbook-composer__resize-handle"
-			type="button"
-			onpointerdown={startTextareaResize}
-			onpointermove={moveTextareaResize}
-			onpointerup={finishTextareaResize}
-			onpointercancel={finishTextareaResize}
-			onkeydown={handleResizeKeydown}
-			aria-label={i18n(I18nKey.gbResizeAria)}
-			title={i18n(I18nKey.gbResizeTitle)}
-		></button>
-		<textarea
-			bind:this={textarea}
-			value={draft}
-			oninput={handleInput}
-			onkeydown={handleKeydown}
-			oncompositionstart={() => (isComposing = true)}
-			oncompositionend={() => (isComposing = false)}
-			rows="3"
-			maxlength="300"
-			placeholder={loginMode === "force" && !authUser
-				? i18n(I18nKey.gbPlaceholderRequireLogin)
-				: i18n(I18nKey.gbPlaceholder)}
-			aria-label={i18n(I18nKey.gbComposerAria)}
-			disabled={inputDisabled}
-		></textarea>
-
-		{#if pendingImage}
-			<div class="guestbook-composer__image-preview">
-				<img src={pendingImage.url} alt={pendingImage.name} />
-				<span>{pendingImage.name}</span>
+			{#if showProfileCard && !authUser && (profileDraft.nick || profileDraft.mail || profileDraft.link)}
 				<button
 					type="button"
-					onclick={() => (pendingImage = null)}
-					aria-label={i18n(I18nKey.gbRemoveImageAria)}
-					title={i18n(I18nKey.gbRemoveImageTitle)}
+					class="guestbook-composer__backplate-reset"
+					onclick={resetGuestProfile}
+					aria-label={i18n(I18nKey.cmResetProfile)}
+					title={i18n(I18nKey.cmResetProfile)}
+				>
+					<RotateCcw size={13} aria-hidden="true" />
+				</button>
+			{/if}
+		</div>
+
+		<div
+			id="guestbook-profile-card"
+			class="guestbook-composer__backplate-panel"
+			aria-hidden={!showProfileCard}
+		>
+			<div class="guestbook-composer__backplate-inner">
+				{#if authUser}
+					<div class="guestbook-composer__signed-bar">
+						<span>
+							{authUser.type === "administrator"
+								? i18n(I18nKey.gbAdminRole)
+								: i18n(I18nKey.gbLoggedIn)} · {authName}
+						</span>
+						<button
+							type="button"
+							class="guestbook-composer__profile-logout"
+							onclick={handleLogoutClick}
+						>
+							<LogOut size={13} aria-hidden="true" />
+							<span>{i18n(I18nKey.logout)}</span>
+						</button>
+					</div>
+				{:else if loginMode === "force"}
+					<div class="guestbook-composer__signed-bar">
+						<span>{i18n(I18nKey.gbPlaceholderRequireLogin)}</span>
+						<button
+							type="button"
+							class="guestbook-composer__profile-login"
+							onclick={handleLoginClick}
+							disabled={loggingIn}
+						>
+							<LogIn size={13} aria-hidden="true" />
+							<span>{loggingIn ? i18n(I18nKey.gbLoggingIn) : i18n(I18nKey.login)}</span>
+						</button>
+					</div>
+				{:else}
+					<div class="guestbook-composer__profile-grid">
+						<label>
+							<span>{i18n(I18nKey.gbNickname)}</span>
+							<input
+								bind:this={profileNickInput}
+								bind:value={profileDraft.nick}
+								oninput={scheduleProfileSave}
+								onblur={flushProfileSave}
+								maxlength="30"
+								autocomplete="nickname"
+								placeholder={i18n(I18nKey.gbNicknamePlaceholder)}
+							/>
+						</label>
+						<label>
+							<span>{i18n(I18nKey.gbEmail)}</span>
+							<input
+								bind:value={profileDraft.mail}
+								oninput={scheduleProfileSave}
+								onblur={flushProfileSave}
+								maxlength="100"
+								type="email"
+								autocomplete="email"
+								placeholder={i18n(I18nKey.gbEmailPlaceholder)}
+							/>
+						</label>
+						<label>
+							<span>{i18n(I18nKey.gbLink)}</span>
+							<input
+								bind:value={profileDraft.link}
+								oninput={scheduleProfileSave}
+								onblur={flushProfileSave}
+								maxlength="200"
+								type="url"
+								autocomplete="url"
+								placeholder={i18n(I18nKey.gbOptional)}
+							/>
+						</label>
+					</div>
+					{#if profileError}
+						<p class="guestbook-profile-modal__error" role="alert">{profileError}</p>
+					{/if}
+					{#if loginMode === "enable"}
+						<div class="guestbook-composer__profile-foot">
+							<span class="guestbook-composer__profile-sync">
+								{i18n(I18nKey.cmAuthSyncNote)}
+							</span>
+							<button
+								type="button"
+								class="guestbook-composer__profile-login"
+								onclick={handleLoginClick}
+								disabled={loggingIn}
+							>
+								<LogIn size={13} aria-hidden="true" />
+								<span>{loggingIn ? i18n(I18nKey.gbLoggingIn) : i18n(I18nKey.gbAccountLogin)}</span>
+							</button>
+						</div>
+					{/if}
+				{/if}
+			</div>
+		</div>
+	</div>
+
+	<!-- 前方主输入卡：完整保留 30px 高透毛玻璃模糊效果 -->
+	<footer class="guestbook-composer">
+		{#if replyTarget}
+			<div class="guestbook-composer__reply">
+				<span class="guestbook-composer__reply-icon" aria-hidden="true">
+					<Reply size={15} />
+				</span>
+				<div>
+					<span>{i18n(I18nKey.gbComposerReplyTo).replace("{nick}", replyTarget.nick)}</span>
+					<small>{replyTarget.body.slice(0, 80)}</small>
+				</div>
+				<button
+					type="button"
+					onclick={onReplyCancel}
+					aria-label={i18n(I18nKey.gbCancelQuote)}
+					title={i18n(I18nKey.gbCancelQuote)}
 				>
 					<X size={16} aria-hidden="true" />
 				</button>
 			</div>
 		{/if}
 
-		<span class="guestbook-composer__count">
-			{i18n(I18nKey.gbCharCount)
-				.replace("{count}", String(draft.length))
-				.replace("{max}", String(MAX_DRAFT_LENGTH))}
-		</span>
+		<div class="guestbook-composer__editor">
+			<textarea
+				bind:this={textarea}
+				value={draft}
+				oninput={handleInput}
+				onkeydown={handleKeydown}
+				oncompositionstart={() => (isComposing = true)}
+				oncompositionend={() => (isComposing = false)}
+				rows="2"
+				maxlength="300"
+				placeholder={loginMode === "force" && !authUser
+					? i18n(I18nKey.gbPlaceholderRequireLogin)
+					: i18n(I18nKey.gbPlaceholder)}
+				aria-label={i18n(I18nKey.gbComposerAria)}
+				disabled={inputDisabled}
+			></textarea>
 
-		<div class="guestbook-composer__footer">
-			<div class="guestbook-composer__tools">
-				<button
-					bind:this={emojiTrigger}
-					type="button"
-					class:is-active={showEmojiPicker}
-					onclick={toggleEmojiPicker}
-					aria-label={i18n(I18nKey.gbEmojiAria)}
-					aria-expanded={showEmojiPicker}
-					aria-controls="guestbook-emoji-picker"
-					title={i18n(I18nKey.emoji)}
-					disabled={inputDisabled}
-				>
-					<Smile size={20} aria-hidden="true" />
-				</button>
-				<button
-					type="button"
-					onclick={openImagePicker}
-					aria-label={i18n(I18nKey.gbUploadImageAria)}
-					title={i18n(I18nKey.image)}
-					disabled={inputDisabled || isUploadingImage}
-				>
-					{#if isUploadingImage}
-						<LoaderCircle class="is-spinning" size={20} aria-hidden="true" />
-					{:else}
-						<ImagePlus size={20} aria-hidden="true" />
-					{/if}
-				</button>
-				<input
-					bind:this={imageInput}
-					class="guestbook-composer__file-input"
-					type="file"
-					accept="image/png,image/jpeg,image/gif,image/webp"
-					onchange={handleImageSelection}
-					tabindex="-1"
-					aria-hidden="true"
-				/>
-				{@render children?.()}
+			{#if pendingImage}
+				<div class="guestbook-composer__image-preview">
+					<img src={pendingImage.url} alt={pendingImage.name} />
+					<span>{pendingImage.name}</span>
+					<button
+						type="button"
+						onclick={() => (pendingImage = null)}
+						aria-label={i18n(I18nKey.gbRemoveImageAria)}
+						title={i18n(I18nKey.gbRemoveImageTitle)}
+					>
+						<X size={15} aria-hidden="true" />
+					</button>
+				</div>
+			{/if}
+
+			<div class="guestbook-composer__footer">
+				<div class="guestbook-composer__tools">
+					<button
+						bind:this={emojiTrigger}
+						type="button"
+						class:is-active={showEmojiPicker}
+						onclick={toggleEmojiPicker}
+						aria-label={i18n(I18nKey.gbEmojiAria)}
+						aria-expanded={showEmojiPicker}
+						aria-controls="guestbook-emoji-picker"
+						title={i18n(I18nKey.emoji)}
+						disabled={inputDisabled}
+					>
+						<Smile size={19} aria-hidden="true" />
+					</button>
+					<button
+						type="button"
+						onclick={openImagePicker}
+						aria-label={i18n(I18nKey.gbUploadImageAria)}
+						title={i18n(I18nKey.image)}
+						disabled={inputDisabled || isUploadingImage}
+					>
+						{#if isUploadingImage}
+							<LoaderCircle class="is-spinning" size={19} aria-hidden="true" />
+						{:else}
+							<ImagePlus size={19} aria-hidden="true" />
+						{/if}
+					</button>
+					<input
+						bind:this={imageInput}
+						class="guestbook-composer__file-input"
+						type="file"
+						accept="image/png,image/jpeg,image/gif,image/webp"
+						onchange={handleImageSelection}
+						tabindex="-1"
+						aria-hidden="true"
+					/>
+					{@render children?.()}
+				</div>
+
+				<div class="guestbook-composer__actions">
+					<span class="guestbook-composer__count">
+						{i18n(I18nKey.gbCharCount)
+							.replace("{count}", String(draft.length))
+							.replace("{max}", String(MAX_DRAFT_LENGTH))}
+					</span>
+
+					<button
+						class="guestbook-composer__send"
+						type="button"
+						onclick={() => void submitMessage()}
+						disabled={inputDisabled || isSending || isUploadingImage}
+						aria-busy={isSending}
+						aria-label={i18n(I18nKey.send)}
+						title={i18n(I18nKey.send)}
+					>
+						{#if isSending}
+							<LoaderCircle class="is-spinning" size={17} aria-hidden="true" />
+						{:else}
+							<ArrowUp size={17} aria-hidden="true" />
+						{/if}
+					</button>
+				</div>
 			</div>
 
-			<div class="guestbook-composer__actions">
-				<button
-					class="guestbook-composer__identity"
-					type="button"
-					onclick={() => void openGuestProfile()}
-					title={i18n(I18nKey.gbGuestProfile)}
+			{#if showEmojiPicker}
+				<div
+					bind:this={emojiPanel}
+					id="guestbook-emoji-picker"
+					class="guestbook-composer__emojis"
+					role="dialog"
+					aria-label={i18n(I18nKey.gbWalineEmojiAria)}
 				>
-					{#if authUser?.type === "administrator"}
-						<span class="guestbook-composer__identity-role">
-							{i18n(I18nKey.gbAdminRole)}
-						</span>
+					{#if isLoadingEmojis}
+						<div class="guestbook-composer__emoji-state" role="status">
+							<LoaderCircle class="is-spinning" size={18} aria-hidden="true" />{i18n(I18nKey.gbLoadingEmoji)}
+						</div>
+					{:else if emojiError}
+						<div class="guestbook-composer__emoji-state" role="alert">
+							<span>{emojiError}</span>
+							<button type="button" onclick={() => void loadEmojis()}>{i18n(I18nKey.retry)}</button>
+						</div>
+					{:else if activeEmojiPack}
+						<div class="guestbook-composer__emoji-tabs" role="tablist" aria-label={i18n(I18nKey.gbEmojiPacksAria)}>
+							{#each emojiPacks as pack, index}
+								<button
+									type="button"
+									role="tab"
+									aria-selected={activeEmojiPackIndex === index}
+									class:is-active={activeEmojiPackIndex === index}
+									onclick={() => (activeEmojiPackIndex = index)}
+									title={pack.name}
+								>
+									<img src={pack.icon} alt={pack.name} loading="lazy" />
+								</button>
+							{/each}
+						</div>
+						<div class="guestbook-composer__emoji-grid">
+							{#each activeEmojiPack.items as emoji}
+								<button
+									type="button"
+									onclick={() => insertEmoji(emoji)}
+									aria-label={i18n(I18nKey.gbInsertEmojiAria).replace(
+										"{key}",
+										emoji.key,
+									)}
+									title={emoji.key}
+								>
+									<img src={emoji.url} alt="" loading="lazy" />
+								</button>
+							{/each}
+						</div>
 					{/if}
-					<span class="guestbook-composer__identity-name">{identityLabel}</span>
-				</button>
-
-				<button
-					class="guestbook-composer__send"
-					type="button"
-					onclick={() => void submitMessage()}
-					disabled={inputDisabled || isSending || isUploadingImage}
-					aria-busy={isSending}
-					aria-label={i18n(I18nKey.send)}
-					title={i18n(I18nKey.send)}
-				>
-					{#if isSending}
-						<LoaderCircle class="is-spinning" size={18} aria-hidden="true" />
-					{:else}
-						<ArrowUp size={18} aria-hidden="true" />
-					{/if}
-				</button>
-			</div>
+				</div>
+			{/if}
 		</div>
 
-		{#if showEmojiPicker}
-			<div
-				bind:this={emojiPanel}
-				id="guestbook-emoji-picker"
-				class="guestbook-composer__emojis"
-				role="dialog"
-				aria-label={i18n(I18nKey.gbWalineEmojiAria)}
-			>
-				{#if isLoadingEmojis}
-					<div class="guestbook-composer__emoji-state" role="status">
-						<LoaderCircle class="is-spinning" size={18} aria-hidden="true" />{i18n(I18nKey.gbLoadingEmoji)}
-					</div>
-				{:else if emojiError}
-					<div class="guestbook-composer__emoji-state" role="alert">
-						<span>{emojiError}</span>
-						<button type="button" onclick={() => void loadEmojis()}>{i18n(I18nKey.retry)}</button>
-					</div>
-				{:else if activeEmojiPack}
-					<div class="guestbook-composer__emoji-tabs" role="tablist" aria-label={i18n(I18nKey.gbEmojiPacksAria)}>
-						{#each emojiPacks as pack, index}
-							<button
-								type="button"
-								role="tab"
-								aria-selected={activeEmojiPackIndex === index}
-								class:is-active={activeEmojiPackIndex === index}
-								onclick={() => (activeEmojiPackIndex = index)}
-								title={pack.name}
-							>
-								<img src={pack.icon} alt={pack.name} loading="lazy" />
-							</button>
-						{/each}
-					</div>
-					<div class="guestbook-composer__emoji-grid">
-						{#each activeEmojiPack.items as emoji}
-							<button
-								type="button"
-								onclick={() => insertEmoji(emoji)}
-								aria-label={i18n(I18nKey.gbInsertEmojiAria).replace(
-									"{key}",
-									emoji.key,
-								)}
-								title={emoji.key}
-							>
-								<img src={emoji.url} alt="" loading="lazy" />
-							</button>
-						{/each}
-					</div>
-				{/if}
-			</div>
-		{/if}
-	</div>
-
-	{#if composerError}
-		<div class="guestbook-composer__error" role="alert">
-			<TriangleAlert size={16} aria-hidden="true" />
-			<span>{composerError}</span>
-			<button
-				type="button"
-				onclick={() => onToolError("")}
+		{#if composerError}
+			<div class="guestbook-composer__error" role="alert">
+				<TriangleAlert size={16} aria-hidden="true" />
+				<span>{composerError}</span>
+				<button
+					type="button"
+					onclick={() => onToolError("")}
 					aria-label={i18n(I18nKey.gbCloseTip)}
 					title={i18n(I18nKey.gbCloseTip)}
-			>
-				<X size={15} aria-hidden="true" />
-			</button>
-		</div>
-	{/if}
-</footer>
-
-<dialog
-	bind:this={profileDialog}
-	class="privacy-modal guestbook-profile-modal"
-	aria-labelledby="guestbook-profile-title"
-	onclose={() => {
-		profileDialogError = "";
-		document.body.style.overflow = "";
-	}}
-	oncancel={(event) => {
-		event.preventDefault();
-		closeGuestProfile();
-	}}
->
-	<div
-		class="privacy-overlay"
-		role="button"
-		tabindex="-1"
-		aria-label={i18n(I18nKey.gbCloseGuestProfile)}
-		onclick={closeGuestProfile}
-		onkeydown={(e) => {
-			if (e.key === "Enter" || e.key === " ") closeGuestProfile();
-		}}
-	></div>
-	<form
-		class="privacy-panel guestbook-profile-modal__panel"
-		onsubmit={(event) => {
-			event.preventDefault();
-			saveGuestProfile();
-		}}
-	>
-		<div class="privacy-header">
-				<h2 id="guestbook-profile-title" class="privacy-title">{i18n(I18nKey.gbGuestProfile)}</h2>
-			<button
-				class="privacy-close"
-				type="button"
-				onclick={closeGuestProfile}
-				aria-label={i18n(I18nKey.gbCloseGuestProfile)}
-			>
-				<X size={20} aria-hidden="true" />
-			</button>
-		</div>
-		<div class="privacy-body guestbook-profile-modal__body">
-			{#if authUser}
-				<p class="guestbook-profile-modal__signed">
-					{authUser.type === "administrator"
-						? i18n(I18nKey.gbAdminRole)
-						: i18n(I18nKey.gbLoggedIn)}
-					· {authName}
-				</p>
-			{:else if loginMode !== "force"}
-				<label>
-					<span>{i18n(I18nKey.gbNickname)}</span>
-					<input
-						bind:this={profileNickInput}
-						bind:value={profileDraft.nick}
-						maxlength="30"
-						autocomplete="nickname"
-						placeholder={i18n(I18nKey.gbNicknamePlaceholder)}
-						required
-					/>
-				</label>
-				<label>
-					<span>{i18n(I18nKey.gbEmail)}</span>
-					<input
-						bind:value={profileDraft.mail}
-						maxlength="100"
-						type="email"
-						autocomplete="email"
-						placeholder={i18n(I18nKey.gbEmailPlaceholder)}
-					/>
-				</label>
-				<label>
-					<span>{i18n(I18nKey.gbLink)}</span>
-					<input
-						bind:value={profileDraft.link}
-						maxlength="200"
-						type="url"
-						autocomplete="url"
-						placeholder={i18n(I18nKey.gbOptional)}
-					/>
-				</label>
-				{#if profileDialogError}
-					<p class="guestbook-profile-modal__error" role="alert">
-						{profileDialogError}
-					</p>
-				{/if}
-				{#if loginMode === "enable"}
-					<div class="guestbook-profile-modal__login-entry">
-						<span class="guestbook-profile-modal__divider" aria-hidden="true">
-							{i18n(I18nKey.gbOr)}
-						</span>
-						<button
-							type="button"
-							onclick={handleDialogLogin}
-							disabled={loggingIn}
-						>
-							{loggingIn ? i18n(I18nKey.gbLoggingIn) : i18n(I18nKey.login)}
-						</button>
-					</div>
-				{/if}
-			{/if}
-		</div>
-		<div class="privacy-footer guestbook-profile-modal__actions">
-			{#if authUser}
-				<button
-					class="guestbook-profile-modal__logout"
-					type="button"
-					onclick={handleDialogLogout}
 				>
-					{i18n(I18nKey.logout)}
+					<X size={15} aria-hidden="true" />
 				</button>
-				<button class="privacy-confirm-btn" type="button" onclick={closeGuestProfile}>
-					{i18n(I18nKey.close)}
-				</button>
-			{:else if loginMode === "force"}
-				<button type="button" onclick={closeGuestProfile}>
-					{i18n(I18nKey.cancel)}
-				</button>
-				<button
-					class="privacy-confirm-btn"
-					type="button"
-					onclick={handleDialogLogin}
-					disabled={loggingIn}
-				>
-					{loggingIn ? i18n(I18nKey.gbLoggingIn) : i18n(I18nKey.login)}
-				</button>
-			{:else}
-				<button type="button" onclick={closeGuestProfile}>
-					{i18n(I18nKey.cancel)}
-				</button>
-				<button class="privacy-confirm-btn" type="submit">
-					{i18n(I18nKey.gbSaveProfile)}
-				</button>
-			{/if}
-		</div>
-	</form>
-</dialog>
+			</div>
+		{/if}
+	</footer>
+</div>

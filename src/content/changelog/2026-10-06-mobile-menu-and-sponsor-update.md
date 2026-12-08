@@ -1,12 +1,11 @@
 ---
 version: "v1.51.1"
 date: 2026-10-06
-type: fix
+type: refactor
 description: 移动端抽屉菜单重构为三列Grid布局并集成站长资料卡胶囊，修复绝对定位居中偏移Bug；赞助二维码全面切换为轻量WebP格式
 ---
 
-## 体验优化与问题修复
-
+## 重构与优化
 ### 1. 移动端抽屉菜单结构重构（Grid 居中与资料卡快捷胶囊）
 - **核心定位问题排查与根治**：
   - 此前使用 `position: sticky` 作为标题栏容器，内部子元素采用 `position: absolute; left: 50%; transform: translateX(-50%)` 进行居中。在 Chromium 内核中，当外层容器存在 `overflow-y: auto` 时，`sticky` 元素在滚动或动态重绘场景下未能稳定充当绝对定位子元素的包含块，导致标题计算锚点脱离，出现居中偏移与视觉遮挡问题。

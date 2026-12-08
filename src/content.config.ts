@@ -358,13 +358,26 @@ const schedulesCollection = defineCollection({
 		}),
 });
 
+const changelogTypeSchema = z.enum([
+	"feat",
+	"perf",
+	"refactor",
+	"style",
+	"fix",
+	"chore",
+	// 兼容上游历史归档旧值（在 src/utils/changelog.ts 中归一化为上述 6 类）
+	"feature",
+	"improvement",
+	"removal",
+]);
+
 const changelogCollection = defineCollection({
 	loader: glob({ pattern: "**/*.{md,mdx}", base: "./src/content/changelog" }),
 	schema: z.object({
 		version: z.string(),
 		date: z.date(),
 		time: z.string().optional(),
-		type: z.enum(["feature", "improvement", "fix", "removal"]),
+		type: changelogTypeSchema,
 		description: z.string(),
 	}),
 });
@@ -378,7 +391,7 @@ const upstreamChangelogCollection = defineCollection({
 		version: z.string(),
 		date: z.date(),
 		time: z.string().optional(),
-		type: z.enum(["feature", "improvement", "fix", "removal"]),
+		type: changelogTypeSchema,
 		description: z.string(),
 	}),
 });

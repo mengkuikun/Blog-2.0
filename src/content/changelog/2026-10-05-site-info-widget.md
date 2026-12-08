@@ -1,12 +1,11 @@
 ---
 version: "v1.51.0"
 date: 2026-10-05
-type: feature
+type: feat
 description: 移植Firefly原版“站点信息”侧边栏小组件，支持构建平台检测、运行时环境采集、GitHub Commit与手风琴卡片折叠展开，圆角完全对齐原版8px
 ---
 
-## 新功能特性
-
+## 新功能
 ### 1. 移植 Firefly 原版“站点信息（SiteInfo）”侧边栏小组件（feat）
 - **功能背景**：原版 CuteLeaf/Firefly 拥有极具极客风格与透明度的站点信息小组件，站长希望将其移植到当前博客右侧边栏。
 - **构建平台与运行时精准检测**：

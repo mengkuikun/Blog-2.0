@@ -1,6 +1,12 @@
 import type { CollectionEntry } from "astro:content";
 
-export type ChangelogType = "feature" | "improvement" | "fix" | "removal";
+export type ChangelogType =
+	| "feat"
+	| "perf"
+	| "refactor"
+	| "style"
+	| "fix"
+	| "chore";
 
 export type ChangelogRawEntry =
 	| CollectionEntry<"changelog">
@@ -34,24 +40,35 @@ export const PAGE_META: Record<string, PageMeta> = {
 	about: { label: "关于", url: "/about/" },
 	changelog: { label: "更新日志", url: "/changelog/" },
 	site: { label: "全站" },
-	feature: { label: "功能新增" },
-	improvement: { label: "功能优化" },
-	fix: { label: "问题修复" },
-	removal: { label: "功能删除" },
+	feat: { label: "新功能" },
+	perf: { label: "优化" },
+	refactor: { label: "重构" },
+	style: { label: "样式" },
+	fix: { label: "修复" },
+	chore: { label: "维护" },
 };
 
 const VALID_TYPES: readonly ChangelogType[] = [
-	"feature",
-	"improvement",
+	"feat",
+	"perf",
+	"refactor",
+	"style",
 	"fix",
-	"removal",
+	"chore",
 ];
+
+const LEGACY_TYPE_MAP: Record<string, ChangelogType> = {
+	feature: "feat",
+	improvement: "perf",
+	removal: "chore",
+};
 
 function normalizeType(raw: string | undefined): ChangelogType {
 	const v = (raw ?? "").trim().toLowerCase();
-	return (VALID_TYPES as readonly string[]).includes(v)
-		? (v as ChangelogType)
-		: "feature";
+	if ((VALID_TYPES as readonly string[]).includes(v)) {
+		return v as ChangelogType;
+	}
+	return LEGACY_TYPE_MAP[v] ?? "feat";
 }
 
 export function changelogEntriesFromCollection(
@@ -74,14 +91,15 @@ export function changelogEntriesFromCollection(
 		.map((e) => {
 			const raw = e.body ?? "";
 			const detail = raw.trim();
+			const normalizedType = normalizeType(e.data.type);
 			return {
 				id: e.id,
 				title: e.data.description || e.data.version || e.id,
 				date: e.data.date.toISOString().slice(0, 10),
 				summary: e.data.description || "",
 				detail: detail || e.data.description || "",
-				pages: [e.data.type],
-				type: normalizeType(e.data.type),
+				pages: [normalizedType],
+				type: normalizedType,
 				version: e.data.version,
 				rawDate: e.data.date,
 				rawEntry: e,
