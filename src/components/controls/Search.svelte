@@ -196,8 +196,8 @@ $effect(() => {
     bottom: 1.25rem;
     z-index: 61;
     background: color-mix(in oklch, var(--float-panel-bg) 85%, transparent);
-    backdrop-filter: blur(16px) saturate(180%);
     -webkit-backdrop-filter: blur(16px) saturate(180%);
+    backdrop-filter: blur(16px) saturate(180%);
     box-shadow: 0 8px 32px -4px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.06);
     border-radius: 1rem;
     padding: 0.5rem;

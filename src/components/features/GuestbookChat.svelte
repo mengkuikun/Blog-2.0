@@ -1,4 +1,5 @@
 <script lang="ts">
+import "@/styles/components/guestbook-chat.css";
 import {
 	addComment,
 	deleteComment,

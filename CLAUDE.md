@@ -90,7 +90,7 @@ src/
 │   ├── transitions/     # Swup 过渡动画
 │   └── vendor/          # 第三方覆盖
 ├── types/               # TypeScript 类型：config.ts, bangumi.ts, guestbook-chat.ts
-└── utils/               # 工具函数（47 个文件，含 music-player-controller.ts / swup-lifecycle.ts / build-platform.ts / calendar-milestones.ts / navbar-profile-controller.ts / navbar-dropdown-controller.ts / changelog.ts / tag-graph 控制器 / tts-text 正文提取等）
+└── utils/               # 工具函数（49 个文件，含 music-player-controller.ts / swup-lifecycle.ts / progress-bar.ts / swup-css-prefetch.ts / build-platform.ts / calendar-milestones.ts / navbar-profile-controller.ts / navbar-dropdown-controller.ts / changelog.ts / tag-graph 控制器 / tts-text 正文提取等）
     ├── 8 个控制器模块   # 见第 10 节
     └── 35 个业务工具    # build-platform, content-utils, category-tree（文件夹即分类，多级 `a/b` 推导 + CategoryNode 树）, navbar-dropdown-controller, date-utils, image-utils, url-utils, tts-text（朗读正文提取）...
 
@@ -262,7 +262,7 @@ Layout.astro          ← HTML 骨架：<html>, <head>, <body>, 全局组件, �
 
 ### 4.2 硬性规则
 
-- **禁止**在组件外新建独立 CSS 文件，所有样式必须通过 `main.css` 导入
+- **通用基础样式**统一通过 `main.css` 导入；**页面/组件专属重型样式**（尤其含 `html:has(...)` / `#main-grid:has(...)` 的 `article-list.css`、`music-visualizer.css`、`guestbook-chat.css`、`notebooks.css`、`movies-games.css`、`about-changelog.css`、`post-hero.css` 及 7 份 `home-*.css`）采用「谁用谁 import」按页拆包，避免全站加载大体积 CSS 与跨页 `:has()` 样式失效
 - **禁止**使用 Stylus（已迁移完毕），统一用纯 CSS
 - **禁止**新建 `!important`（现有 465 处是历史遗留，新代码不得增加）
 - **禁止**使用 `#000`/`#fff` 硬编码颜色，必须用 `var(--*)` 令牌
@@ -574,6 +574,11 @@ export function initMyFeature() {
 // Layout.astro DOMContentLoaded 中调用一次即可
 ```
 
+### 11.5 切页性能：WAAPI 进度条与按页样式预取（2026-12-08）
+
+- **进度条**（`src/utils/progress-bar.ts`）：统一使用 WAAPI（`element.animate()` 驱动 `transform: scaleX` + `opacity`），全程跑在合成线程；禁止改回「切类名 + `void offsetWidth` 强制同步重排 + `width` 动画」。
+- **样式预取**（`src/utils/swup-css-prefetch.ts`）：配合按页 CSS 拆包，`astro.config.mjs` 使用 `preload: { hover: true, visible: false }`，在 `page:preload` 时将目标页同源样式表以 `media="print"` 预取进缓存，消除首次切页等待新 CSS 的卡顿。
+
 ---
 
 ## 12. PageLoader 集成规范
@@ -702,6 +707,9 @@ return controller;
 | 高频鼠标跟随浮层使用 `left/top` 定位并在 `mousemove` 中调用 `getBoundingClientRect()` | 修改几何属性破坏 GPU 合成，引发高频 Layout Thrashing；且在 Edge 等浏览器下导致带大阴影的浮层每帧在 CPU 重新光栅化，造成剧烈掉帧卡顿（2026-10 友链大图教训） | 严格解耦为外层纯 `translate3d` 硬件加速位移（零 transition）+ 内层负责视觉外观与缩放动效；通过 rAF 帧率对齐与进入时尺寸缓存，绝不在 mousemove 中触发重排 |
 | 移动端二级抽屉/卡片在回退时无来源上下文直接销毁所有浮层 | 用户从主抽屉（如菜单）进入子卡片（如资料卡）后，点击返回或滑动手势直接彻底退出到正文，打断连续浏览心智（2026-10 移动端资料卡与菜单抽屉教训） | 控制器必须跟踪来源上下文（`openedFrom: "menu"`），回退时错峰调度（退场动画运行 160ms 后派发全局事件重新唤起父抽屉），保持抽屉层级自然退回，关闭按钮保留彻底退出能力 |
 | 移动端抽屉/卡片未配置滚动边界隔离与双层滚动锁定 | 用户在抽屉或遮罩区域滑动时，底层正文页面跟着晃动或被拖走，造成严重滚动穿透与阅读位置丢失（2026-10 移动端菜单与资料卡教训） | 抽屉容器必须声明 `overscroll-behavior: contain;`，遮罩必须声明 `touch-action: none;` 并拦截 `touchmove`；同时对 `documentElement` 与 `body` 双层施加 `overflow: hidden`，多浮层流转时保持锁定延续 |
+| 定时脚本每秒用 `innerHTML` 重建节点（叠加全局 `:has()` 规则） | 每次 `innerHTML` 增删节点都会触发挂在 `html`/`body`/`#main-grid` 上的 `:has()` 失效扫描，每秒引发一次 18~60ms 全页 `UpdateLayoutTree` 掉帧（2026-12 页脚计时器与导航滑块掉帧教训） | 静态写好占位 `<span>`，定时仅改 `.textContent`，配合 `IntersectionObserver` 与 `document.hidden` 离开视口即休眠；页面级 `:has()` 样式必须按页拆包 |
+| 隐藏浮层内常驻无限关键帧动画或悬停回调中读写交替布局 | 即使浮层 `visibility: hidden; opacity: 0`，50 个脉冲动画仍持续引发大量样式失效；`mouseenter` 先写 class 再读 `getBoundingClientRect()` / `offsetWidth` 会触发多轮强制同步回流（2026-12 导航滑块教训） | 骨架动画限定在 `.is-open` 展开态才启用；导航项坐标与下拉页宽高在初始化/`resize`/`fontsLoaded` 时批量缓存，悬停期间零布局读取并走 GPU `transform: translate3d` |
+| CSS 中将 `backdrop-filter` 写在 `-webkit-backdrop-filter` 之前，或在亮色磨砂浮层用 `var(--card-bg, #ffffff)` | `pnpm build` 下 LightningCSS（1.32）在前缀去重时会保留后面的 `-webkit-backdrop-filter` 并删除标准 `backdrop-filter`，导致 Chrome/Edge/Firefox 生产构建后全部 `backdrop-filter: none`（dev 下不压缩故看似正常）；且本站 `--card-bg: transparent` 已定义，fallback `#ffffff` 不会生效导致亮色浮层 100% 透明（2026-12 留言板输入栏线上变透明事故） | 凡需写前缀时必须 `-webkit-backdrop-filter` 在前、标准 `backdrop-filter` 在后（或仅写标准属性交给构建器按 targets 补前缀）；半透明磨砂浮层亮色底统一使用 `var(--float-panel-bg)`，勿用 `var(--card-bg)` |
 
 ---
 

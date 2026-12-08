@@ -259,8 +259,8 @@ const paddingClass = getPaddingStyle();
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
 
     /* 深色模式下的特殊处理 */
-    backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
   }
 
   /* 深色模式阴影（is:global 块处理，避免 scoped :global 触发 minify 警告） */

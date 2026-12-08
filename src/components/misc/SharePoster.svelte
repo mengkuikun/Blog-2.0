@@ -759,8 +759,8 @@ function portal(node: HTMLElement) {
     justify-content: center;
     padding: 1rem;
     background: oklch(0 0 0 / 0.45);
-    backdrop-filter: blur(6px);
     -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
     animation: shareFadeIn 0.2s ease-out;
   }
 

@@ -482,9 +482,13 @@
 	color: var(--primary);
 }
 
-/* ── 数据加载中：骨架脉冲 ── */
-.navbar-profile-card[aria-busy="true"] .navbar-profile-card__heat-cell,
-.navbar-profile-card[aria-busy="true"] .navbar-profile-card__event-title {
+/* ── 数据加载中：骨架脉冲（仅展开态生效，避免隐藏态 50 个无限动画在全站后台空转） ── */
+.navbar-profile-dropdown.is-open
+	.navbar-profile-card[aria-busy="true"]
+	.navbar-profile-card__heat-cell,
+.navbar-profile-dropdown.is-open
+	.navbar-profile-card[aria-busy="true"]
+	.navbar-profile-card__event-title {
 	animation: profile-card-pulse 1.4s ease-in-out infinite;
 }
 

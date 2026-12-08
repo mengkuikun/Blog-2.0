@@ -545,8 +545,8 @@ html:has(.music-visualizer-page) .footer {
 		rgba(218, 242, 255, 0.34) 48%,
 		rgba(255, 255, 255, 0.46)
 	);
-	backdrop-filter: blur(34px) saturate(1.72) brightness(1.12);
 	-webkit-backdrop-filter: blur(34px) saturate(1.72) brightness(1.12);
+	backdrop-filter: blur(34px) saturate(1.72) brightness(1.12);
 	box-shadow: 0 28px 96px rgba(0, 15, 32, 0.24);
 	color: rgba(5, 14, 28, 0.78);
 }
@@ -1134,8 +1134,8 @@ html:has(.music-visualizer-page) .footer {
 		border: 1px solid rgba(255, 255, 255, 0.1);
 		border-radius: 6px;
 		background: linear-gradient(180deg, rgba(3, 8, 18, 0.68), rgba(3, 8, 18, 0.38));
-		backdrop-filter: blur(18px);
 		-webkit-backdrop-filter: blur(18px);
+		backdrop-filter: blur(18px);
 		box-shadow: 0 24px 90px rgba(0, 0, 0, 0.24);
 		transform: translate3d(0, 16px, 0) scale(0.98);
 		transform-origin: bottom center;

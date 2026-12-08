@@ -201,11 +201,11 @@ html:has(.guestbook-page) #content-wrapper {
 	min-width: 0;
 	overflow: hidden;
 	border-radius: var(--radius-medium);
-	background: color-mix(in srgb, var(--card-bg, #ffffff) 82%, transparent);
+	background: color-mix(in srgb, var(--float-panel-bg) 82%, transparent);
 	border: 1px solid rgba(255, 255, 255, 0.65);
 	box-shadow: 0 0.75rem 2rem rgb(0 0 0 / 0.16);
-	backdrop-filter: blur(24px) saturate(1.6);
 	-webkit-backdrop-filter: blur(24px) saturate(1.6);
+	backdrop-filter: blur(24px) saturate(1.6);
 	transform: translateZ(0);
 }
 
@@ -636,10 +636,10 @@ html:has(.guestbook-page) #content-wrapper {
 .guestbook-chat__fallback-composer {
 	padding: var(--space-3) var(--space-4) var(--space-2);
 	border-radius: var(--radius-large);
-	background: color-mix(in srgb, var(--card-bg, #ffffff) 78%, transparent);
+	background: color-mix(in srgb, var(--float-panel-bg) 78%, transparent);
 	border: 1px solid rgba(255, 255, 255, 0.65);
-	backdrop-filter: blur(30px) saturate(1.8);
 	-webkit-backdrop-filter: blur(30px) saturate(1.8);
+	backdrop-filter: blur(30px) saturate(1.8);
 	transform: translateZ(0);
 	will-change: backdrop-filter;
 }
@@ -1219,11 +1219,11 @@ html:has(.guestbook-page) #content-wrapper {
 	z-index: 3;
 	padding: var(--space-3) var(--space-4) var(--space-2);
 	border-radius: var(--radius-large, 0.75rem);
-	background: color-mix(in srgb, var(--card-bg, #ffffff) 78%, transparent);
+	background: color-mix(in srgb, var(--float-panel-bg) 78%, transparent);
 	border: 1px solid rgba(255, 255, 255, 0.65);
 	box-shadow: 0 0.75rem 2.25rem rgb(0 0 0 / 0.12);
-	backdrop-filter: blur(30px) saturate(1.8);
 	-webkit-backdrop-filter: blur(30px) saturate(1.8);
+	backdrop-filter: blur(30px) saturate(1.8);
 	transform: translateZ(0);
 	will-change: backdrop-filter;
 }
@@ -2218,7 +2218,7 @@ html:has(.guestbook-page) #content-wrapper {
 	padding: var(--space-2) var(--space-3);
 	border: 1px solid var(--guestbook-line);
 	border-radius: var(--radius-small);
-	background: color-mix(in srgb, var(--card-bg, #ffffff) 60%, transparent);
+	background: color-mix(in srgb, var(--float-panel-bg) 60%, transparent);
 	transition: border-color 160ms ease, background-color 160ms ease;
 }
 
@@ -2346,10 +2346,10 @@ html:has(.guestbook-page) #content-wrapper {
 	min-width: 6.8rem;
 	border: 1px solid var(--guestbook-line);
 	border-radius: var(--radius-small);
-	background: color-mix(in srgb, var(--card-bg, #ffffff) 96%, transparent);
+	background: color-mix(in srgb, var(--float-panel-bg) 96%, transparent);
 	box-shadow: 0 0.5rem 1.25rem rgb(0 0 0 / 0.15);
-	backdrop-filter: blur(1rem);
 	-webkit-backdrop-filter: blur(1rem);
+	backdrop-filter: blur(1rem);
 	animation: guestbook-popover-rise 140ms ease;
 }
 

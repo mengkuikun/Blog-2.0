@@ -383,7 +383,7 @@ function handleDialogKeydown(e: KeyboardEvent) {
 	}
 	.comment-modal::backdrop {
 		background: rgba(0, 0, 0, 0.25);
-		backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+		-webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
 	}
 	.comment-modal[open]::backdrop { animation: fadeIn 0.2s ease; }
 	@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }

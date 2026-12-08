@@ -20,8 +20,8 @@
   .dropdown-content-wrapper {
     @apply border border-(--line-divider) py-2 min-w-48;
     background: color-mix(in oklch, var(--float-panel-bg) 85%, transparent);
-    backdrop-filter: blur(16px) saturate(180%);
     -webkit-backdrop-filter: blur(16px) saturate(180%);
+    backdrop-filter: blur(16px) saturate(180%);
     border-radius: 0.75rem;
     overflow: hidden;
   }
