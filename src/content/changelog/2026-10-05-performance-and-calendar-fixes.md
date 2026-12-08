@@ -16,8 +16,8 @@ description: 消除首页首屏死等动画导致的1.2秒卡顿，修复账单�
 - **规范修复**：严格排除 `/posts` 根路径与纯数字分页正则（`/^\/posts\/\d+$/`），精准区分列表页与真正文章详情页。
 
 ### 3. 修复账单日历出现两个 1 号的索引偏移缺陷（fix）
-- **问题分析**：[src/pages/bills.astro](file:///f:/GitHub/Blog-plus/src/pages/bills.astro) 前置补位循环误写为 `for (let i = lead - 1; i >= 0; i--) push(new Date(y, m - 1, 1 - i), false)`，当 `i = 0` 时推入了当月 1 号，导致当月 1 号与下一行当月循环重复推入，周三周四连续显示两个 1 号且上月补位向后偏移 1 天。
+- **问题分析**：`src/pages/bills.astro` 前置补位循环误写为 `for (let i = lead - 1; i >= 0; i--) push(new Date(y, m - 1, 1 - i), false)`，当 `i = 0` 时推入了当月 1 号，导致当月 1 号与下一行当月循环重复推入，周三周四连续显示两个 1 号且上月补位向后偏移 1 天。
 - **规范修复**：修正循环边界为 `for (let i = lead; i > 0; i--)`，严丝合缝衔接前后月份。
 
 ### 4. 优化移动端底栏菜单展开完整度（style & fix）
-- **规范修复**：放宽 [MobileMenuSheet.astro](file:///f:/GitHub/Blog-plus/src/components/layout/MobileMenuSheet.astro) 的面板最大高度至 `min(86dvh, 86vh, 680px)`，并在展开时自动平滑滚动对齐，彻底消除小屏下关于内容被截断遮挡问题。
+- **规范修复**：放宽 `MobileMenuSheet.astro` 的面板最大高度至 `min(86dvh, 86vh, 680px)`，并在展开时自动平滑滚动对齐，彻底消除小屏下关于内容被截断遮挡问题。

@@ -8,9 +8,9 @@ description: 接入 EdgeOne 边缘短链重定向体系（/mf 直达实战指南
 ## 新增功能与特性
 
 - **接入 EdgeOne 边缘短链重定向体系（/mf 直达博文锚点）**：
-  - 遵循腾讯云 EdgeOne Pages 平台规范，在仓库根目录建立 [`edgeone.json`](file:///f:/GitHub/Blog-plus/edgeone.json) 边缘配置文件；
+  - 遵循腾讯云 EdgeOne Pages 平台规范，在仓库根目录建立 `edgeone.json` 边缘配置文件；
   - 配置 `/mf` 极短链接，以 `HTTP 302` 临时重定向瞬跳至《基于 MusicFree 搭建全功能个人音乐平台》博文的 `#手把手保姆级实战指南` 锚点；
-  - 在 [`astro.config.mjs`](file:///f:/GitHub/Blog-plus/astro.config.mjs) 中建立动态单源同步机制，实现“单一配置源（Single Source of Truth）”，本地开发环境（`localhost:4321/mf`）与线上 EdgeOne 生产边缘节点全自动双向同步，免除手动维护多份配置的负担。
+  - 在 `astro.config.mjs` 中建立动态单源同步机制，实现“单一配置源（Single Source of Truth）”，本地开发环境（`localhost:4321/mf`）与线上 EdgeOne 生产边缘节点全自动双向同步，免除手动维护多份配置的负担。
 - **关于页技术栈收录 Cloudflare**：
   - 在关于我（`/about/`）页面的「部署与数据」分组中新增 Cloudflare 卡片，收录官方经典橙色云朵图标与“DNS 与安全防护”功能定位。
 
