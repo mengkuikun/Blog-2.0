@@ -375,6 +375,7 @@ export const ru: Translation = {
 	[Key.aboutChangelogPagesLabel]: "Затронутые страницы",
 	[Key.aboutChangelogRelatedLabel]: "Связанные обновления",
 	[Key.changelogTypeFeat]: "Функция",
+	[Key.changelogTypePerf]: "Оптимизация",
 	[Key.changelogTypeFix]: "Исправление",
 	[Key.changelogTypeStyle]: "Стиль",
 	[Key.changelogTypeRefactor]: "Рефактор",

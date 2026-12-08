@@ -17,6 +17,7 @@ enum I18nKey {
 	aboutChangelogPagesLabel = "aboutChangelogPagesLabel",
 	aboutChangelogRelatedLabel = "aboutChangelogRelatedLabel",
 	changelogTypeFeat = "changelogTypeFeat",
+	changelogTypePerf = "changelogTypePerf",
 	changelogTypeFix = "changelogTypeFix",
 	changelogTypeStyle = "changelogTypeStyle",
 	changelogTypeRefactor = "changelogTypeRefactor",

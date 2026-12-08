@@ -111,7 +111,9 @@ const isOwnComment = $derived(
 			node.author.userId === authUser.objectId,
 	),
 );
-const canManage = $derived(Boolean(authUser?.token && (isAdmin || isOwnComment)));
+const canManage = $derived(
+	Boolean(authUser?.token && (isAdmin || isOwnComment)),
+);
 const replyRssUrl = $derived(
 	isOwnComment && serverURL && typeof node.author.userId === "number"
 		? `${serverURL}/api/comment/rss?user_id=${encodeURIComponent(String(node.author.userId))}`

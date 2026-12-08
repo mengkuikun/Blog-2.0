@@ -25,7 +25,7 @@
 - 验证手段 = `pnpm build` + `pnpm check`（astro check）+ `pnpm type-check`（tsc --noEmit --isolatedDeclarations）
 - GitHub Actions：build.yml（main/PR）跑 `astro check`（Node 22+23）+ `pnpm build`（Node 22）；biome.yml 跑 `biome ci ./src --reporter=github`；CI 若红优先看 astro check 类型错误
 - `pnpm lint` / `pnpm format` = Biome（唯一 linter/formatter，作用域 ./src；CI 自动读 package.json 固定版本 2.5.7，勿在 workflow 里写 `latest`）
-- 每完成一个模块/功能：立即写 `src/content/changelog/` 条目（§21，feature→minor、fix→patch 递增 version，勿攒批）+ 按 §22 收尾（清临时脚本、`pnpm exec biome ci ./src --reporter=github` 全绿、浏览器实测关键路径，边界不清就问站长）
+- 每完成一个模块/功能：立即写 `src/content/changelog/` 条目（`type` 仅限 `feat/perf/refactor/style/fix/chore` 六选一，混合改动按 `feat > fix > perf > refactor > style > chore` 取主标签，`feat`→minor 其余→patch 递增 version，正文严格用 6 个标准二级标题，选型决策表见 CLAUDE.md §21）+ 按 §22 收尾（清临时脚本、`pnpm exec biome ci ./src --reporter=github` 全绿、浏览器实测关键路径，边界不清就问站长）
 
 ## 最易踩坑（详见 CLAUDE.md §15）
 

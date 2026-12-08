@@ -1,12 +1,11 @@
 ---
 version: "v1.43.0"
 date: 2026-09-29
-type: feature
+type: feat
 description: 站点正式上线：接入评论系统与访问统计、足迹地图、ICP 备案与「我的网站」导航
 ---
 
-## 站点上线
-
+## 新功能
 - 接入 **Waline 评论系统**（comment.imki.cn）与 **Umami 访问统计**（umami.imki.cn）。
 - 足迹页接入 **高德地图**，补齐 JS API 2.0 安全密钥。
 - 页脚补充 **ICP 备案号**，站点域名启用 **imki.cn**。

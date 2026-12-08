@@ -365,6 +365,7 @@ export const zh_TW: Translation = {
 	[Key.aboutChangelogPagesLabel]: "涉及頁面",
 	[Key.aboutChangelogRelatedLabel]: "相關更新",
 	[Key.changelogTypeFeat]: "新功能",
+	[Key.changelogTypePerf]: "優化",
 	[Key.changelogTypeFix]: "修復",
 	[Key.changelogTypeStyle]: "樣式",
 	[Key.changelogTypeRefactor]: "重構",

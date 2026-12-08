@@ -5,8 +5,7 @@ type: fix
 description: 消除首页首屏死等动画导致的1.2秒卡顿，修复账单日历双1号偏移与文章列表页侧栏误判
 ---
 
-## 体验与功能缺陷修复
-
+## 问题修复
 ### 1. 消除首页首屏 1.2 秒白屏空等（perf & fix）
 - **问题分析**：`HomeDisplayLayer.astro` 原本通过 `ensureNoContentWrapperContainingBlock()` 等待 `#content-wrapper` 的入场动画结束（`animationend` 事件）。但由于动画类 `.onload-animation` 在 `swup.css` 中已被禁用（`animation: none`），导致该事件永远无法触发，每次访问首页都会被迫卡满 1200ms 超时兜底才放行首屏内容。
 - **规范修复**：改为同步函数 `releaseContentWrapperTransform()`，在保证清除 `transform` 保证视口定位的前提下零等待放行，首屏响应速度从 1200ms+ 大幅提速至 170ms 内。

@@ -2,12 +2,11 @@
 version: "v1.56.0"
 date: 2026-11-12
 time: "00:25"
-type: feature
+type: feat
 description: 移植并深度定制 mmzming 风格桌面拟物黑胶悬浮音乐播放器，重构抽屉播放器为专用组件 DrawerMusicPlayer，完善多态自适应展开与移动端高对比度适配
 ---
 
-## 拟物黑胶悬浮音乐播放器（桌面端）
-
+## 新功能
 - **拟物黑胶唱片与多态形态切换**：
   - 新增 `src/components/features/MusicPlayer.astro` 与专用独立样式 `src/styles/components/music-player.css`；
   - 支持 **唱片态（Disc）**、**胶囊态（Pill）**、**控制栏态（Bar）** 及 **面板态（Panel）** 四种形态平滑折叠展开；
@@ -20,8 +19,7 @@ description: 移植并深度定制 mmzming 风格桌面拟物黑胶悬浮音乐�
 - **全生命周期防重复绑定与 Swup 集成**：
   - 引入 `src/utils/swup-lifecycle.ts`，提供标准的 Swup SPA 导航生命周期单例管理；跨页导航时自动销毁上一页观察器，避免事件泄露。
 
-## 侧栏抽屉音乐播放器重构（移动端/工具栏）
-
+## 重构与优化
 - **解耦提取专用组件与双端体验专精**：
   - 将嵌入在右侧工具栏（UnifiedDock）的抽屉播放器独立重构为 `src/components/features/DrawerMusicPlayer.astro`，彻底消除与悬浮播放器的 `#music-player` ID 命名空间冲突；
   - 在桌面端（`>= 769px`）自动隐藏 UnifiedDock 里的重复音乐按钮，让右侧工具栏保持简洁纯粹；移动端（`< 768px`）保留抽屉音乐播放器，实现双端分工明确的最佳体验。
@@ -29,8 +27,7 @@ description: 移植并深度定制 mmzming 风格桌面拟物黑胶悬浮音乐�
   - 遵循 `CLAUDE.md` §15 规范，修复暗色模式下白底白图标看不清的问题：播放与暂停按钮应用 `bg-[var(--primary)] text-white dark:text-neutral-950 font-semibold`，暗色下自动呈现深黑高对比度图标；
   - 移除了卡片信息层右上角冗余的方向切换按钮，控制栏布局更加精致紧凑。
 
-## 缺陷修复
-
+## 问题修复
 - **修复 `src/pages/mf.astro` 全局滚动泄漏**：
   - 将静态秒跳页中未加作用域的全局 `html, body { overflow: hidden; }` 重构为局部绝对定位隔离容器，彻底解决在移动端部分页面进入后导致正文无法上下滑动的严重缺陷。
 

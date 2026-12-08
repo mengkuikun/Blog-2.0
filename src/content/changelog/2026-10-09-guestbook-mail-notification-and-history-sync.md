@@ -1,12 +1,11 @@
 ---
 version: "v1.52.0"
 date: 2026-10-09
-type: feature
+type: refactor
 description: 留言板界面与数据链路重构：吸收 MmzMing 大佬优秀方案，支持原生回复邮件提醒、全量折半安全同步与本地滑动窗口交互
 ---
 
-## 架构重构与体验优化
-
+## 重构与优化
 > 💡 **致谢**：本次留言板重构深度参考并吸收了社区好友博主 **MmzMing**（[@MmzMing](https://github.com/MmzMing/my-blog) 在 commit `50a0edbff`）关于留言板回复取值与历史消息加载的高性能设计思路，并紧密结合本站专属的管理员审核工作流完成深度定制与融合。
 
 ### 1. 原生 pid / rid 回复机制与邮件提醒通知联动 (feature)

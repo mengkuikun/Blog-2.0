@@ -5,8 +5,7 @@ type: fix
 description: 修复分类页面中文章卡片字数统计显示为 0 字的问题，并补全卡片色相与封面兜底字段
 ---
 
-## 分类列表文章卡片元数据映射补全与字数显示修复
-
+## 问题修复
 - **问题原因分析**：
   - 分类详情页面 `src/pages/categories/[...category].astro` 使用 `ArticleVirtualList.svelte` 渲染网格与列表卡片；
   - 卡片模板依赖 `post.wordCount` 渲染文章字数（`{(post.wordCount ?? 0).toLocaleString()} 字`）；

@@ -372,6 +372,7 @@ export const ja: Translation = {
 	[Key.aboutChangelogPagesLabel]: "関連ページ",
 	[Key.aboutChangelogRelatedLabel]: "関連する更新",
 	[Key.changelogTypeFeat]: "新機能",
+	[Key.changelogTypePerf]: "最適化",
 	[Key.changelogTypeFix]: "修正",
 	[Key.changelogTypeStyle]: "スタイル",
 	[Key.changelogTypeRefactor]: "リファクタ",

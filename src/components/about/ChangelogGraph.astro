@@ -30,10 +30,12 @@ const recentLimitMessage = i18n(I18nKey.aboutChangelogRecentLimit).replace(
 );
 
 const typeLabels: Record<ChangelogType, string> = {
-	feature: i18n(I18nKey.changelogFeature),
-	improvement: i18n(I18nKey.changelogImprovement),
-	fix: i18n(I18nKey.changelogFix),
-	removal: i18n(I18nKey.changelogRemoval),
+	feat: i18n(I18nKey.changelogTypeFeat),
+	perf: i18n(I18nKey.changelogTypePerf),
+	refactor: i18n(I18nKey.changelogTypeRefactor),
+	style: i18n(I18nKey.changelogTypeStyle),
+	fix: i18n(I18nKey.changelogTypeFix),
+	chore: i18n(I18nKey.changelogTypeChore),
 };
 
 const pageLabels = Object.fromEntries(

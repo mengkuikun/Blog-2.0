@@ -373,6 +373,7 @@ export const en: Translation = {
 	[Key.aboutChangelogPagesLabel]: "Pages involved",
 	[Key.aboutChangelogRelatedLabel]: "Related updates",
 	[Key.changelogTypeFeat]: "Feature",
+	[Key.changelogTypePerf]: "Optimize",
 	[Key.changelogTypeFix]: "Fix",
 	[Key.changelogTypeStyle]: "Style",
 	[Key.changelogTypeRefactor]: "Refactor",

@@ -834,18 +834,35 @@ EdgeOne Pages（GitHub 集成自动构建：pnpm build → dist/，需配 13 个
 
 **文件命名**：`YYYY-MM-DD-<kebab-case>.md`（如 `2026-08-20-folder-as-category.md`）
 
-**frontmatter**（`src/content.config.ts:281` `changelogCollection`）：
+**frontmatter**（`src/content.config.ts` `changelogCollection`）：
 ```yaml
 ---
-version: "v1.23.0"  # 递增：feature → minor，fix/improvement → patch，removal → minor
-date: 2026-08-20
-time: "16:30"       # 可选，同一天多条时区分
-type: feature       # feature | improvement | fix | removal
-description: 一句话概括（显示在列表页）
+version: "v1.58.1"  # 递增：feat → minor，perf/refactor/style/fix/chore → patch
+date: 2026-12-09
+time: "00:15"       # 可选，同一天多条时区分
+type: refactor      # 仅限以下 6 个标准值，与 §18 Git Commit 类型完全同名
+description: 一句话概括（显示在图谱卡片与弹窗标题）
 ---
 ```
 
-**正文**：`## 标题` + bullet 列表，按“用户视角”写改了什么、怎么用，关联关键文件 `路径:行号`（如 `src/utils/category-tree.ts:17`）。
+**标签选型决策表（AI 与 Fork 贡献者强制遵守，禁止自造类型）**：
+
+| `type` | 前端标签 & 配色 | 适用场景（什么时候选它） | 对应正文标准 `##` 标题 |
+| :--- | :--- | :--- | :--- |
+| `feat` | 新功能（青绿 `#1d9e75`） | 新增页面、新组件、新按钮/开关、接入第三方服务等用户可见的新能力 | `## 新功能` |
+| `perf` | 优化（天蓝 `#3b82f6`） | 已有功能的性能提速、防掉帧、交互流程更顺手、体验改进（不新增大模块、非 Bug 修复） | `## 性能与体验优化` |
+| `refactor` | 重构（琥珀橙 `#ef9f27`） | 组件/数据链路重写、架构拆包、删旧换新、目录或规范体系整理（对外功能等价但底层大改） | `## 重构与优化` |
+| `style` | 样式（靛紫 `#7f77dd`） | 纯外观视觉、配色、字体、封面图、排版与过渡动效调整（不改业务逻辑） | `## 样式调整` |
+| `fix` | 修复（珊瑚红 `#e24b4a`） | 修复报错、渲染异常、样式错位、暗色适配瑕疵、内存/事件泄漏等明确缺陷 | `## 问题修复` |
+| `chore` | 维护（灰蓝 `#64748b`） | 下线/删除废弃功能与页面、依赖升级、CI/构建脚本、归档分馆、文档与工程配置维护 | `## 维护与归档` |
+
+**混合改动判定优先级（一条日志含多类改动时，按此顺序取最高级作为 frontmatter `type`）**：
+> **`feat` > `fix` > `perf` > `refactor` > `style` > `chore`**
+> 例：新增评论区 RSS（`feat`）并顺手修了置顶按钮 Bug（`fix`）→ frontmatter 写 `type: feat`，正文里分别写 `## 新功能` 与 `## 问题修复` 两节即可；单次纯修 Bug 顺带调了点间距 → `type: fix`。
+
+> 兼容说明：`upstream-changelog` 历史归档仍兼容旧枚举（`feature`→`feat`、`improvement`→`perf`、`removal`→`chore`），由 `src/utils/changelog.ts#normalizeType` 自动归一化；本站新增日志**一律只写上述 6 个标准值**。
+
+**正文**：二级标题**严格只从上表 6 个标准标题中按需选用**（禁止自创杂乱标题，同一节内多模块用加粗前缀或 `###` 区分）；每节用 bullet 列表按“用户视角”写改了什么、怎么用，关联关键文件 `路径`（禁止写本地 `file:///` 路径）。
 
 **流程**：功能验证通过（`pnpm build` + `pnpm check`）→ 立即写 changelog → 与代码同提交或紧后提交 → `changelog` 页自动按 `date` 倒序展示。
 
