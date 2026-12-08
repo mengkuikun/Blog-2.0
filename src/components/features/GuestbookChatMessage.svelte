@@ -15,6 +15,8 @@ import {
 	Trash2,
 	X,
 } from "lucide-svelte";
+import CommentEmojiButton from "@/components/comment/CommentEmojiButton.svelte";
+import CommentImageButton from "@/components/comment/CommentImageButton.svelte";
 import I18nKey from "@/i18n/i18nKey";
 import { i18n } from "@/i18n/translation";
 import type { GuestbookChatMessage } from "@/types/guestbook-chat";
@@ -27,9 +29,11 @@ import {
 
 interface Props {
 	message: GuestbookChatMessage;
+	sequenceNumber?: number;
 	referencedMessage?: GuestbookChatMessage;
 	momentQuote?: MomentQuote | null;
 	timeLabel: string;
+	showFingerprint?: boolean;
 	canManage: boolean;
 	canAudit?: boolean;
 	isEditing: boolean;
@@ -54,9 +58,11 @@ interface Props {
 
 let {
 	message,
+	sequenceNumber,
 	referencedMessage,
 	momentQuote,
 	timeLabel,
+	showFingerprint = true,
 	canManage,
 	canAudit = false,
 	isEditing,
@@ -110,6 +116,11 @@ async function copyMessage() {
 	} catch {
 		onCopyError(i18n(I18nKey.gbCopyFailed));
 	}
+}
+
+function appendToEditDraft(snippet: string) {
+	const next = editDraft ? `${editDraft} ${snippet}` : snippet;
+	onEditDraftChange(next.slice(0, 300));
 }
 </script>
 
@@ -201,6 +212,9 @@ async function copyMessage() {
 				{#if message.label}
 					<span class="guestbook-message__badge">{message.label}</span>
 				{/if}
+				{#if typeof sequenceNumber === "number" && sequenceNumber > 0}
+					<span class="guestbook-message__seq">#{sequenceNumber}</span>
+				{/if}
 				<time
 					class="guestbook-message__time"
 					datetime={new Date(message.createdAt).toISOString()}>{timeLabel}</time
@@ -228,6 +242,17 @@ async function copyMessage() {
 							)}
 						></textarea>
 						<div class="guestbook-message__edit-actions">
+							<div class="guestbook-message__edit-tools">
+								<CommentEmojiButton
+									disabled={isMutating}
+									onInsert={appendToEditDraft}
+								/>
+								<CommentImageButton
+									disabled={isMutating}
+									onInsert={appendToEditDraft}
+									onError={onCopyError}
+								/>
+							</div>
 							<span>{i18n(I18nKey.gbCharCount)
 								.replace("{count}", String(editDraft.length))
 								.replace("{max}", "300")}</span>
@@ -371,20 +396,24 @@ async function copyMessage() {
 				{/if}
 			</div>
 
-			<div class="guestbook-message__meta">
-				{#if message.browser}
-					<span><Monitor size={14} aria-hidden="true" />{message.browser}</span>
-				{/if}
-				{#if message.os}
-					<span><Laptop size={14} aria-hidden="true" />{message.os}</span>
-				{/if}
-				{#if message.addr}
-					<span><MapPin size={14} aria-hidden="true" />{message.addr}</span>
-				{/if}
-				{#if message.localState === "sending"}
-					<span><LoaderCircle class="is-spinning" size={14} aria-hidden="true" />{i18n(I18nKey.sending)}</span>
-				{/if}
-			</div>
+			{#if (showFingerprint && (message.browser || message.os || message.addr)) || message.localState === "sending"}
+				<div class="guestbook-message__meta">
+					{#if showFingerprint}
+						{#if message.browser}
+							<span><Monitor size={13} aria-hidden="true" />{message.browser}</span>
+						{/if}
+						{#if message.os}
+							<span><Laptop size={13} aria-hidden="true" />{message.os}</span>
+						{/if}
+						{#if message.addr}
+							<span><MapPin size={13} aria-hidden="true" />{message.addr}</span>
+						{/if}
+					{/if}
+					{#if message.localState === "sending"}
+						<span><LoaderCircle class="is-spinning" size={13} aria-hidden="true" />{i18n(I18nKey.sending)}</span>
+					{/if}
+				</div>
+			{/if}
 
 			{#if message.localState === "failed"}
 				<div class="guestbook-message__failure" role="alert">

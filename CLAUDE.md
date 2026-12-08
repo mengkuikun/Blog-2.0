@@ -80,7 +80,7 @@ src/
 │       guestbook, life/notebooks, movies-games/, music, mf (短链秒跳), projects, search,
 │       sponsor, rss, robots.txt, og
 ├── plugins/             # 自定义 remark/rehype 插件 (10)
-├── styles/              # CSS 样式（78 个文件，含 music-player.css、footer-signature 现代页脚、navbar-profile-card、dropdown-menu、about 技术栈/时间线/更新日志图谱、equipment 卡片）
+├── styles/              # CSS 样式（79 个文件，含 comment-section.css 原生琉璃评论区、music-player.css、footer-signature 现代页脚、navbar-profile-card、dropdown-menu、about 技术栈/时间线/更新日志图谱、equipment 卡片）
 │   ├── tokens/          # 设计令牌：colors, breakpoints, animation, z-index
 │   ├── base/            # reset, utilities
 │   ├── components/      # 组件样式
@@ -89,8 +89,8 @@ src/
 │   ├── pages/           # 页面样式
 │   ├── transitions/     # Swup 过渡动画
 │   └── vendor/          # 第三方覆盖
-├── types/               # TypeScript 类型：config.ts, bangumi.ts, guestbook-chat.ts
-└── utils/               # 工具函数（49 个文件，含 music-player-controller.ts / swup-lifecycle.ts / progress-bar.ts / swup-css-prefetch.ts / build-platform.ts / calendar-milestones.ts / navbar-profile-controller.ts / navbar-dropdown-controller.ts / changelog.ts / tag-graph 控制器 / tts-text 正文提取等）
+├── types/               # TypeScript 类型：config.ts, bangumi.ts, guestbook-chat.ts, comment.ts
+└── utils/               # 工具函数（51 个文件，含 comment-api.ts / waline-auth.ts / music-player-controller.ts / swup-lifecycle.ts / progress-bar.ts / swup-css-prefetch.ts / build-platform.ts / calendar-milestones.ts / navbar-profile-controller.ts / navbar-dropdown-controller.ts / changelog.ts / tag-graph 控制器 / tts-text 正文提取等）
     ├── 8 个控制器模块   # 见第 10 节
     └── 35 个业务工具    # build-platform, content-utils, category-tree（文件夹即分类，多级 `a/b` 推导 + CategoryNode 树）, navbar-dropdown-controller, date-utils, image-utils, url-utils, tts-text（朗读正文提取）...
 
